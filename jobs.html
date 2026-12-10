@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Find jobs | JobGenie</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="jobs">
@@ -21,7 +24,7 @@
     </div>
 
     <form class="ai-row" id="aiForm">
-      <input id="aiPrompt" placeholder="e.g. remote react intern, python backend fresher, data analyst" aria-label="Ask JobGenie AI to find jobs">
+      <input id="aiPrompt" maxlength="200" placeholder="e.g. remote react intern, python backend fresher, data analyst" aria-label="Ask JobGenie AI to find jobs">
       <button class="btn" id="aiGo">Ask JobGenie</button>
     </form>
 
@@ -39,7 +42,7 @@
 
   <!-- ===== SEARCH + TYPE + SOURCE FILTERS ===== -->
   <div class="bar">
-    <input id="q" type="search" placeholder="Search by title, company or city" aria-label="Search jobs">
+    <input id="q" type="search" maxlength="100" placeholder="Search by title, company or city" aria-label="Search jobs">
     <div class="chips" id="filters"></div>
     <div class="chips" id="sources"></div>
   </div>
@@ -51,8 +54,8 @@
     <p class="mute" style="margin-bottom:12px">Pick the skills you have. Roles that need the most of them come first.</p>
     <div class="chips" id="skillChips"></div>
     <div class="acts">
-      <button class="btn ghost" id="useMine">Use my profile skills</button>
-      <button class="btn ghost" id="clear">Clear</button>
+      <button type="button" class="btn ghost" id="useMine">Use my profile skills</button>
+      <button type="button" class="btn ghost" id="clear">Clear</button>
     </div>
   </section>
 
@@ -64,257 +67,8 @@
 </main>
 
 
+<script src="security.js"></script>
 <script src="app.js"></script>
-<script>
-
-  const FILTERS = ['All', 'Internship', 'Full-time', 'Remote', 'Saved'];
-  const SOURCES = ['All sources', 'Curated', 'Live web'];
-  let type = 'All';       // selected job type filter
-  let source = 'All sources';
-  let picked = [];        // skills selected in the skill finder
-  let liveJobs = [];      // jobs fetched from Remotive's free API
-  let aiKeywords = [];    // intent keywords extracted by the AI advisor
-
-  // Intent & synonym map so plain-English prompts match real roles and skills
-  const SYNONYMS = {
-    frontend:  ['html', 'css', 'javascript', 'react', 'frontend', 'ui', 'typescript'],
-    backend:   ['node.js', 'python', 'java', 'sql', 'rest apis', 'docker', 'backend', 'django', 'spring boot'],
-    fullstack: ['react', 'node.js', 'javascript', 'mongodb', 'sql', 'full stack'],
-    data:      ['python', 'sql', 'excel', 'statistics', 'data', 'analytics'],
-    cloud:     ['aws', 'linux', 'docker', 'networking', 'cloud'],
-    android:   ['android', 'kotlin', 'java'],
-    qa:        ['selenium', 'qa', 'testing', 'java', 'sql'],
-    fresher:   ['internship', 'intern', 'junior', 'entry', 'associate'],
-    intern:    ['internship', 'intern', 'junior'],
-    ai:        ['python', 'data', 'machine learning', 'statistics']
-  };
-
-
-  /* ---------- Build filter buttons ---------- */
-  $('#filters').innerHTML    = FILTERS.map(x => `<button class="chip ${x === type ? 'on' : ''}">${x}</button>`).join('');
-  $('#sources').innerHTML    = SOURCES.map(x => `<button class="chip ${x === source ? 'on' : ''}">${x}</button>`).join('');
-  $('#skillChips').innerHTML = ALL_SKILLS.map(s => `<button class="chip">${s}</button>`).join('');
-
-
-  /* ---------- Fetch live jobs from Remotive (free, CORS-enabled, no key) ---------- */
-  function normalizeType(t) {
-    if (!t) return 'Full-time';
-    if (t.includes('intern')) return 'Internship';
-    if (t === 'full_time') return 'Full-time';
-    return t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-  }
-
-  async function fetchLiveJobs(searchQuery) {
-    const q = (searchQuery || 'developer').trim();
-    const url = 'https://remotive.com/api/remote-jobs?limit=24&search=' + encodeURIComponent(q);
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-
-    try {
-      const res = await fetch(url, { signal: ctrl.signal });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      const mapped = (data.jobs || []).map(j => ({
-        id: 'remotive-' + j.id,
-        title: j.title,
-        company: j.company_name,
-        loc: j.candidate_required_location || 'Remote',
-        type: normalizeType(j.job_type),
-        pay: j.salary || '',
-        skills: (j.tags || []).slice(0, 6),
-        url: j.url,
-        live: true
-      }));
-      cacheLiveJobs(mapped);
-      return { ok: true, jobs: mapped };
-    } catch (err) {
-      return { ok: false, jobs: [], error: err.message };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-
-  /* ---------- Client-side AI prompt analyzer ---------- */
-  function analyzePrompt(prompt) {
-    const profile = load('jg_profile', {});
-    const raw = (prompt || '').toLowerCase();
-    const words = raw.split(/[^a-z0-9.+#]+/).filter(w => w.length > 1);
-    const expanded = new Set();
-
-    // Expand role synonyms & profile skills
-    words.forEach(w => {
-      if (SYNONYMS[w]) SYNONYMS[w].forEach(s => expanded.add(s));
-      else if (!['find', 'me', 'jobs', 'job', 'for', 'my', 'role', 'roles', 'with', 'the', 'and', 'match', 'profile', 'skills', 'show', 'best'].includes(w)) {
-        expanded.add(w);
-      }
-    });
-
-    if (raw.includes('profile') || !expanded.size) {
-      (profile.skills || []).forEach(s => expanded.add(s.toLowerCase()));
-      if (profile.role) profile.role.toLowerCase().split(/\s+/).forEach(w => {
-        if (SYNONYMS[w]) SYNONYMS[w].forEach(s => expanded.add(s));
-      });
-    }
-
-    // Highlight matching skill chips automatically
-    const matchedChips = ALL_SKILLS.filter(s =>
-      expanded.has(s.toLowerCase()) || (raw.includes('profile') && mySkills().includes(s.toLowerCase()))
-    );
-
-    // Build concise search keyword for Remotive API (prefer specific tech/role words over generic CSS/HTML)
-    const ignore = new Set(['find', 'jobs', 'job', 'match', 'profile', 'skills', 'remote', 'roles', 'role', 'with', 'best', 'for', 'my', 'the', 'and', 'fresher']);
-    const specific = words.filter(w => !ignore.has(w) && w.length > 2);
-    const searchTerm = specific.find(w => !['html', 'css', 'git'].includes(w)) || matchedChips.find(s => !['HTML', 'CSS', 'Git'].includes(s)) || specific[0] || matchedChips[0] || 'developer';
-
-    return { expanded: [...expanded], matchedChips, searchTerm, wantsRemote: raw.includes('remote'), wantsIntern: raw.includes('intern') || raw.includes('fresher') };
-  }
-
-  function buildBoardLinks(query, profile) {
-    const q = encodeURIComponent([query, ...(profile.skills || []).slice(0, 2)].filter(Boolean).join(' ') || 'software developer fresher');
-    const links = [
-      ['LinkedIn Jobs ↗',   `https://www.linkedin.com/jobs/search/?keywords=${q}`],
-      ['Indeed ↗',          `https://www.indeed.com/jobs?q=${q}`],
-      ['Internshala ↗',     `https://internshala.com/internships/keywords-${encodeURIComponent(query || 'software')}/`],
-      ['Wellfound ↗',       `https://wellfound.com/jobs`],
-      ['Remotive Remote ↗', `https://remotive.com/remote-jobs/software-dev`]
-    ];
-    return links.map(([name, href]) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${name}</a>`).join('');
-  }
-
-  async function runAdvisor(promptText) {
-    const btn = $('#aiGo');
-    const reply = $('#aiReply');
-    const profile = load('jg_profile', {});
-    const info = analyzePrompt(promptText);
-
-    aiKeywords = info.expanded;
-    if (info.matchedChips.length) {
-      picked = info.matchedChips;
-      $$('#skillChips .chip').forEach(c => c.classList.toggle('on', picked.includes(c.textContent)));
-    }
-    if (info.wantsRemote) {
-      type = 'Remote';
-      $$('#filters .chip').forEach(c => c.classList.toggle('on', c.textContent === type));
-    }
-
-    btn.disabled = true;
-    btn.textContent = 'Searching...';
-    reply.hidden = false;
-    reply.innerHTML = `<p><b>JobGenie AI:</b> Analyzing "${esc(promptText || 'your profile')}" and checking live remote openings...</p>`;
-
-    const live = await fetchLiveJobs(info.searchTerm);
-    liveJobs = live.jobs;
-
-    btn.disabled = false;
-    btn.textContent = 'Ask JobGenie';
-    draw();
-
-    const topSkillGap = [...new Set(JOBS.flatMap(j => matchInfo(j).miss))].slice(0, 3);
-    const liveNote = live.ok
-      ? `Found <b>${liveJobs.length}</b> live remote roles from Remotive for "<b>${esc(info.searchTerm)}</b>".`
-      : `Live web search is offline right now (${esc(live.error)}), so results show curated JobGenie roles.`;
-    const gapNote = topSkillGap.length
-      ? ` Tip: adding <b>${esc(topSkillGap.join(', '))}</b> to your skillset unlocks higher matches.`
-      : '';
-
-    reply.innerHTML = `
-      <p><b>JobGenie AI recommendation:</b> ${liveNote}${gapNote}</p>
-      <p class="mute" style="margin-top:6px;font-size:.88rem">Search signals: ${aiKeywords.length ? esc(aiKeywords.slice(0, 8).join(', ')) : 'general software roles'}. Open direct searches below:</p>
-      <div class="ai-links">${buildBoardLinks(info.searchTerm, profile)}</div>`;
-  }
-
-
-  /* ---------- Score & render jobs ---------- */
-  function relevanceScore(j) {
-    const text = (j.title + ' ' + j.company + ' ' + j.type + ' ' + (j.skills || []).join(' ')).toLowerCase();
-    const skillHits = (j.skills || []).filter(s => picked.some(p => p.toLowerCase() === s.toLowerCase())).length;
-    const aiHits = aiKeywords.filter(k => text.includes(k)).length;
-    return skillHits * 3 + aiHits * 2 + matchInfo(j).pct / 100;
-  }
-
-  function draw() {
-    const q = $('#q').value.toLowerCase();
-    const saved = load('jg_saved', []);
-    const cachedSaved = [...LIVE_JOBS.values()].filter(j => saved.includes(j.id) && !liveJobs.some(x => x.id === j.id));
-
-    let pool = [];
-    if (source !== 'Live web') pool = pool.concat(JOBS);
-    if (source !== 'Curated')  pool = pool.concat(liveJobs, type === 'Saved' ? cachedSaved : []);
-
-    const hits = j => (j.skills || []).filter(s => picked.some(p => p.toLowerCase() === s.toLowerCase())).length;
-
-    const list = pool
-      .filter(j =>
-        (type === 'All' || j.type === type || (type === 'Remote' && /remote|worldwide|anywhere/i.test(j.loc)) || (type === 'Saved' && saved.includes(j.id))) &&
-        (j.title + j.company + j.loc + (j.skills || []).join(' ')).toLowerCase().includes(q) &&
-        (!picked.length || hits(j) > 0 || aiKeywords.some(k => (j.title + ' ' + (j.skills || []).join(' ')).toLowerCase().includes(k))))
-      .sort((a, b) => relevanceScore(b) - relevanceScore(a));
-
-    const liveVisible = list.filter(j => j.live).length;
-    $('#count').textContent = list.length + (list.length === 1 ? ' role' : ' roles') + (liveVisible ? ` (${liveVisible} live web, ${list.length - liveVisible} curated)` : '');
-    $('#list').innerHTML = list.length
-      ? list.map(j => jobCard(j, picked)).join('')
-      : '<p class="mute">No roles match. Try clearing a filter or asking JobGenie AI above.</p>';
-  }
-
-
-  /* ---------- Clicks & Events ---------- */
-  $('#aiForm').onsubmit = e => {
-    e.preventDefault();
-    runAdvisor($('#aiPrompt').value.trim() || 'Match roles to my profile skills');
-  };
-
-  $('#aiPrompts').onclick = e => {
-    const b = e.target.closest('[data-ask]');
-    if (!b) return;
-    $('#aiPrompt').value = b.dataset.ask;
-    runAdvisor(b.dataset.ask);
-  };
-
-  $('#filters').onclick = e => {
-    if (!e.target.matches('.chip')) return;
-    type = e.target.textContent;
-    $$('#filters .chip').forEach(c => c.classList.toggle('on', c === e.target));
-    draw();
-  };
-
-  $('#sources').onclick = e => {
-    if (!e.target.matches('.chip')) return;
-    source = e.target.textContent;
-    $$('#sources .chip').forEach(c => c.classList.toggle('on', c === e.target));
-    draw();
-  };
-
-  $('#skillChips').onclick = e => {
-    if (!e.target.matches('.chip')) return;
-    const s = e.target.textContent;
-    picked = picked.includes(s) ? picked.filter(x => x !== s) : [...picked, s];
-    e.target.classList.toggle('on');
-    draw();
-  };
-
-  $('#useMine').onclick = () => {
-    const mine = mySkills();
-    picked = ALL_SKILLS.filter(s => mine.includes(s.toLowerCase()));
-    $$('#skillChips .chip').forEach(c => c.classList.toggle('on', picked.includes(c.textContent)));
-    if (!picked.length) toast('No profile skills match these jobs yet. Add some on your profile.');
-    draw();
-  };
-
-  $('#clear').onclick = () => {
-    picked = [];
-    aiKeywords = [];
-    $$('#skillChips .chip').forEach(c => c.classList.remove('on'));
-    draw();
-  };
-
-  $('#q').oninput = draw;
-
-  document.addEventListener('click', e => { if (e.target.closest('[data-save]') && type === 'Saved') draw(); });
-
-  draw();
-
-</script>
+<script src="pages/jobs.js"></script>
 </body>
 </html>

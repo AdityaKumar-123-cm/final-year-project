@@ -1,33 +1,46 @@
 /* =========================================================
    JOBGENIE - SHARED CODE (loaded on every page)
    ---------------------------------------------------------
-   1. Small helpers
+   1. Small helpers & safe storage
    2. Theme (light / dark)
    3. Sample jobs
    4. Skill match + job card + Save / Apply buttons
    5. Score helpers (profile, resume, growth)
-   6. Page setup (homepage, login, app pages)
-   7. Scroll animation
-
-   Everything is saved in localStorage, so data stays in
-   this browser only. These are the keys we use:
-     jg_user, jg_session, jg_profile, jg_photo, jg_resume,
-     jg_saved, jg_applied, jg_log, jg_tests, jg_interviews, jg_theme
+   6. Auth & session helpers (salted SHA-256)
+   7. Page setup (homepage, login, app pages)
+   8. Scroll animation
    ========================================================= */
 
 
 /* =========================================================
-   1. SMALL HELPERS
+   1. SMALL HELPERS & SAFE STORAGE
    ========================================================= */
 
-const $  = (s, p = document) => p.querySelector(s);          // find one element
-const $$ = (s, p = document) => [...p.querySelectorAll(s)];  // find many elements
+const $  = (s, p = document) => p.querySelector(s);
+const $$ = (s, p = document) => [...p.querySelectorAll(s)];
 
-const load = (k, d) => JSON.parse(localStorage.getItem(k) ?? 'null') ?? d;   // read saved data
-const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));            // write saved data
+const SEC = window.JGSecurity || {};
+const esc = SEC.esc || (t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 
-// Makes user text safe before it goes into HTML
-const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function load(k, d) {
+  try {
+    const raw = localStorage.getItem(k);
+    if (raw === null) return d;
+    const parsed = JSON.parse(raw);
+    return parsed ?? d;
+  } catch (_) {
+    return d;
+  }
+}
+
+function save(k, v) {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 // Small message at the bottom of the screen
 function toast(msg) {
@@ -36,25 +49,58 @@ function toast(msg) {
     t = document.createElement('div');
     t.className = 'toast';
     t.setAttribute('role', 'status');
+    t.setAttribute('aria-live', 'polite');
     document.body.append(t);
   }
-  t.textContent = msg;
+  t.textContent = String(msg ?? '');
   t.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 2200);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
-// Adds a line to "Recent activity" on the dashboard
+// Control 24: Redact emails, phones, and key/token patterns before writing logs
 function log(text) {
-  save('jg_log', [{ text, time: Date.now() }, ...load('jg_log', [])].slice(0, 20));
+  const clean = SEC.redactSensitive ? SEC.redactSensitive(text) : String(text ?? '').slice(0, 240);
+  save('jg_log', [{ text: clean, time: Date.now() }, ...load('jg_log', [])].slice(0, 20));
 }
 
-// Animates bars: put data-w="60" (width %) or data-h="60" (height %) on an element, then call grow()
+function logSecurity(event, outcome = 'blocked') {
+  const actor = getSessionEmail() || 'anonymous';
+  const entry = {
+    id: Math.random().toString(36).slice(2, 10),
+    actor: SEC.redactSensitive ? SEC.redactSensitive(actor) : '[ACTOR]',
+    event: String(event || '').slice(0, 80),
+    outcome: String(outcome || '').slice(0, 30),
+    time: Date.now()
+  };
+  save('jg_sec_log', [entry, ...load('jg_sec_log', [])].slice(0, 20));
+}
+
+// Animates bars smoothly
 function grow(root = document) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    $$('[data-w]', root).forEach(el => el.style.width  = el.dataset.w + '%');
-    $$('[data-h]', root).forEach(el => el.style.height = el.dataset.h + '%');
+    $$('[data-w]', root).forEach(el => { el.style.width  = el.dataset.w + '%'; });
+    $$('[data-h]', root).forEach(el => { el.style.height = el.dataset.h + '%'; });
   }));
+}
+
+// Smooth 60fps number counter with reduced-motion support
+function animateCount(el, target, suffix = '') {
+  if (!el) return;
+  const end = Math.max(0, Math.round(Number(target) || 0));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || end === 0) {
+    el.textContent = end + suffix;
+    return;
+  }
+  const duration = 650;
+  const start = performance.now();
+  function frame(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = Math.round(end * eased) + suffix;
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 }
 
 
@@ -63,7 +109,7 @@ function grow(root = document) {
    ========================================================= */
 
 document.body.classList.add('js');
-document.documentElement.dataset.theme = load('jg_theme', 'light');
+document.documentElement.dataset.theme = load('jg_theme', 'light') === 'dark' ? 'dark' : 'light';
 
 function toggleTheme() {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -74,7 +120,6 @@ function toggleTheme() {
 
 /* =========================================================
    3. SAMPLE JOBS
-   Made-up companies. Replace this list with real data later.
    ========================================================= */
 
 const JOBS = [
@@ -92,7 +137,6 @@ const JOBS = [
   { id: 12, title: 'Android Developer Intern',  company: 'Appsmith Studio',    loc: 'Hyderabad', type: 'Internship', pay: '₹18k/month', skills: ['Kotlin', 'Java', 'Android', 'Git'] }
 ];
 
-// Every skill used by any job (no repeats, A to Z)
 const ALL_SKILLS = [...new Set(JOBS.flatMap(j => j.skills))].sort();
 
 
@@ -100,29 +144,35 @@ const ALL_SKILLS = [...new Set(JOBS.flatMap(j => j.skills))].sort();
    4. SKILL MATCH + JOB CARD + SAVE / APPLY
    ========================================================= */
 
-// The user's profile skills in lower case
-const mySkills = () => (load('jg_profile', {}).skills || []).map(s => s.toLowerCase());
+const mySkills = () => (load('jg_profile', {}).skills || []).map(s => String(s).toLowerCase());
 
-// Registry of live-fetched jobs so Save / Apply works for external roles too
-const LIVE_JOBS = new Map(load('jg_live_cache', []).map(j => [j.id, j]));
+// Validate any cached external jobs on load (Control 17 & 19)
+const rawCachedJobs = load('jg_live_cache', []);
+const LIVE_JOBS = new Map(
+  (Array.isArray(rawCachedJobs) ? rawCachedJobs : [])
+    .filter(j => j && j.id && j.title && j.company && (!j.url || (SEC.safeExternalUrl ? SEC.safeExternalUrl(j.url) : /^https:\/\//i.test(j.url))))
+    .map(j => [j.id, j])
+);
 const findJob = id => JOBS.find(x => x.id === id) || LIVE_JOBS.get(id);
 
 function cacheLiveJobs(list) {
-  list.forEach(j => LIVE_JOBS.set(j.id, j));
+  (list || []).forEach(j => {
+    if (j && j.id && (!j.url || (SEC.safeExternalUrl ? SEC.safeExternalUrl(j.url) : /^https:\/\//i.test(j.url)))) {
+      LIVE_JOBS.set(j.id, j);
+    }
+  });
   save('jg_live_cache', [...LIVE_JOBS.values()].slice(-60));
 }
 
-// Which job skills the user has, which are missing, and the match %
 function matchInfo(job) {
   const mine = mySkills();
   const skills = job.skills || [];
   if (!skills.length) return { have: [], miss: [], pct: 0 };
-  const have = skills.filter(s => mine.includes(s.toLowerCase()));
+  const have = skills.filter(s => mine.includes(String(s).toLowerCase()));
   const miss = skills.filter(s => !have.includes(s));
   return { have, miss, pct: Math.round(have.length / skills.length * 100) };
 }
 
-// HTML for one job. "picked" = skills chosen in the skill finder
 function jobCard(j, picked = []) {
   const mine = mySkills();
   const saved   = load('jg_saved', []).includes(j.id);
@@ -131,7 +181,7 @@ function jobCard(j, picked = []) {
   const skills = j.skills || [];
 
   const skillTags = skills.slice(0, 6).map(s => {
-    const cls = picked.some(p => p.toLowerCase() === s.toLowerCase()) ? 'pick' : mine.includes(s.toLowerCase()) ? 'have' : '';
+    const cls = picked.some(p => p.toLowerCase() === String(s).toLowerCase()) ? 'pick' : mine.includes(String(s).toLowerCase()) ? 'have' : '';
     return `<span class="tag ${cls}">${esc(s)}</span>`;
   }).join('');
 
@@ -139,11 +189,14 @@ function jobCard(j, picked = []) {
     ? `<p class="fit">You match ${m.have.length} of ${skills.length} skills. ${m.miss.length ? 'Learn: ' + esc(m.miss.slice(0, 4).join(', ')) + '.' : 'Full match.'}</p>`
     : '';
 
-  const sourceBadge = j.url ? `<span class="tag live">Live · Remotive</span>` : '';
+  const safeUrl = j.url && SEC.safeExternalUrl ? SEC.safeExternalUrl(j.url) : (j.url && /^https:\/\//i.test(j.url) ? j.url : null);
+  const sourceBadge = safeUrl ? `<span class="tag live">Live · Remotive</span>` : '';
   const payTag = j.pay ? `<span class="tag">${esc(j.pay)}</span>` : '';
   const applyBtn = j.url
-    ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" data-ext-apply="${esc(j.id)}">View & apply ↗</a>`
-    : `<button class="btn" data-apply="${j.id}" ${applied ? 'disabled' : ''}>${applied ? 'Applied' : 'Apply'}</button>`;
+    ? (safeUrl
+        ? `<a class="btn" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" data-ext-apply="${esc(j.id)}">View &amp; apply ↗</a>`
+        : `<button class="btn" type="button" disabled title="Blocked unapproved external link">Link blocked</button>`)
+    : `<button class="btn" type="button" data-apply="${esc(j.id)}" ${applied ? 'disabled' : ''}>${applied ? 'Applied' : 'Apply'}</button>`;
 
   return `
     <article class="card">
@@ -156,12 +209,11 @@ function jobCard(j, picked = []) {
       ${fit}
       <div class="acts">
         ${applyBtn}
-        <button class="btn ghost" data-save="${esc(j.id)}" aria-pressed="${saved}">${saved ? 'Saved' : 'Save'}</button>
+        <button class="btn ghost" type="button" data-save="${esc(j.id)}" aria-pressed="${saved}">${saved ? 'Saved' : 'Save'}</button>
       </div>
     </article>`;
 }
 
-// One click handler for every Save / Apply button on any page
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-save],[data-apply],[data-ext-apply]');
   if (!b) return;
@@ -185,12 +237,12 @@ document.addEventListener('click', e => {
   } else if (list.includes(id)) {
     list.splice(list.indexOf(id), 1);
     b.textContent = 'Save';
-    b.setAttribute('aria-pressed', false);
+    b.setAttribute('aria-pressed', 'false');
     toast('Removed from saved');
   } else {
     list.push(id);
     b.textContent = 'Saved';
-    b.setAttribute('aria-pressed', true);
+    b.setAttribute('aria-pressed', 'true');
     toast('Job saved');
     log('Saved ' + job.title);
   }
@@ -202,15 +254,12 @@ document.addEventListener('click', e => {
    5. SCORE HELPERS
    ========================================================= */
 
-// The 8 profile fields (used for "profile strength")
 const FIELDS = { name: 'Full name', email: 'Email', phone: 'Phone', college: 'College', branch: 'Branch', role: 'Target role', skills: 'Skills', about: 'About you' };
 
-// Which of those fields are filled in
 const filled = p => Object.keys(FIELDS).filter(k => p[k] && p[k].length);
 
 const profilePct = () => Math.round(filled(load('jg_profile', {})).length / 8 * 100);
 
-// How complete the resume is (0 to 100)
 function resumePct() {
   const r = load('jg_resume', {});
   const has = e => Object.values(e || {}).some(v => String(v).trim());
@@ -220,54 +269,82 @@ function resumePct() {
   return Math.round((basics + lists + links) / 8 * 100);
 }
 
-// Average score of a list like [{score: 70}, {score: 90}]
-const avg = list => list.length ? Math.round(list.reduce((s, x) => s + x.score, 0) / list.length) : 0;
+const avg = list => list.length ? Math.round(list.reduce((s, x) => s + (Number(x.score) || 0), 0) / list.length) : 0;
 
-// Overall job readiness = average of profile, resume, tests and interviews
 const readiness = () => Math.round((profilePct() + resumePct() + avg(load('jg_tests', [])) + avg(load('jg_interviews', []))) / 4);
 
-// Refreshes the photo and name in the top bar
 function setHeaderMe() {
   const name  = load('jg_profile', {}).name || load('jg_user', {}).name || '';
-  const photo = load('jg_photo', '');
+  const rawPhoto = load('jg_photo', '');
+  const safePhoto = (SEC.isSafeDataImageUrl ? SEC.isSafeDataImageUrl(rawPhoto) : /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rawPhoto)) ? rawPhoto : '';
   const av = $('.top .avatar'), nm = $('.top .uname');
-  if (av) av.innerHTML = photo ? `<img src="${photo}" alt="">` : esc((name[0] || 'J').toUpperCase());
+  if (av) {
+    av.innerHTML = safePhoto
+      ? `<img src="${esc(safePhoto)}" alt="">`
+      : esc((name[0] || 'J').toUpperCase());
+  }
   if (nm) nm.textContent = name || 'Your name';
 }
 
 
 /* =========================================================
-   6. PAGE SETUP
-   Each page has <body data-page="...">. We use it to decide
-   what to do: home, login, or one of the app pages.
+   6. AUTH & SESSION HELPERS (Salted SHA-256)
+   ========================================================= */
+
+function randomHex(byteLen = 16) {
+  const arr = new Uint8Array(byteLen);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function hashPassword(password, salt) {
+  const data = new TextEncoder().encode(`${salt}:${password}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function getSession() {
+  const s = load('jg_session', false);
+  if (s === true) {
+    const u = load('jg_user', {});
+    return { active: true, email: u.email || '' };
+  }
+  if (s && typeof s === 'object' && s.active === true) return s;
+  return null;
+}
+
+function getSessionEmail() {
+  const s = getSession();
+  return s ? s.email : '';
+}
+
+
+/* =========================================================
+   7. PAGE SETUP
    ========================================================= */
 
 const page = document.body.dataset.page;
-const loggedIn = load('jg_session', false);
+const session = getSession();
+const loggedIn = Boolean(session);
 
-
-/* ---------- 6a. HOMEPAGE ---------- */
 if (page === 'home') {
 
-  // Logged-in visitors get a shortcut to the dashboard
   if (loggedIn) {
-    $('#navLogin').hidden = true;
+    const navLogin = $('#navLogin');
+    if (navLogin) navLogin.hidden = true;
     $$('.start').forEach(a => { a.textContent = 'Open dashboard'; a.href = 'dashboard.html'; });
   }
 
-
-/* ---------- 6b. LOGIN / SIGN UP PAGE ---------- */
 } else if (page === 'login') {
 
   if (loggedIn) location.replace('dashboard.html');
 
   let mode = 'login';
   const copy = {
-    login:  ['Welcome back',        'Log in to pick up where you left off.', 'Log in'],
+    login:  ['Welcome back',         'Log in to pick up where you left off.', 'Log in'],
     signup: ['Make your first wish', 'Create a free account in 20 seconds.',  'Create account']
   };
 
-  // Switch between "Log in" and "Sign up"
   $$('.tabs button').forEach(b => b.onclick = () => {
     mode = b.dataset.mode;
     $$('.tabs button').forEach(x => x.classList.toggle('on', x === b));
@@ -276,44 +353,62 @@ if (page === 'home') {
     $('#err').textContent = '';
   });
 
-  // login.html?mode=signup opens on the Sign up tab
   if (new URLSearchParams(location.search).get('mode') === 'signup') $('[data-mode="signup"]').click();
 
-  $('#show').onchange = e => $('#pass').type = e.target.checked ? 'text' : 'password';
+  $('#show').onchange = e => { $('#pass').type = e.target.checked ? 'text' : 'password'; };
 
-  $('#form').onsubmit = e => {
+  $('#form').onsubmit = async e => {
     e.preventDefault();
-    const err = $('#err'), email = $('#email').value.trim().toLowerCase();
-    const pass = $('#pass').value, name = $('#name').value.trim(), user = load('jg_user', null);
+    const err = $('#err');
+    const email = $('#email').value.trim().toLowerCase();
+    const pass = $('#pass').value;
+    const name = $('#name').value.trim();
+    const user = load('jg_user', null);
 
-    if (!/^\S+@\S+\.\S+$/.test(email)) return err.textContent = 'Enter a valid email address.';
+    if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter a valid email address.'; return; }
 
     if (mode === 'signup') {
-      if (!name) return err.textContent = 'Enter your name.';
-      if (pass.length < 6) return err.textContent = 'Password needs at least 6 characters.';
-      save('jg_user', { name, email, pass });
+      if (!name || name.length > 80) { err.textContent = 'Enter a valid name (up to 80 characters).'; return; }
+      if (pass.length < 6 || pass.length > 128) { err.textContent = 'Password needs 6 to 128 characters.'; return; }
+
+      const salt = randomHex(16);
+      const passHash = await hashPassword(pass, salt);
+      save('jg_user', { name, email, salt, passHash });
       save('jg_profile', { name, email });
     } else if (!user) {
-      return err.textContent = 'No account yet. Choose Sign up first.';
-    } else if (user.email !== email || user.pass !== pass) {
-      return err.textContent = 'Email or password is wrong.';
+      err.textContent = 'No account yet. Choose Sign up first.';
+      return;
+    } else if (user.email !== email) {
+      err.textContent = 'Email or password is wrong.';
+      return;
+    } else {
+      // Verify salted SHA-256 hash; migrate legacy plaintext records securely on login
+      if (user.passHash && user.salt) {
+        const candidate = await hashPassword(pass, user.salt);
+        if (candidate !== user.passHash) {
+          err.textContent = 'Email or password is wrong.';
+          return;
+        }
+      } else if (user.pass === pass) {
+        const salt = randomHex(16);
+        const passHash = await hashPassword(pass, salt);
+        save('jg_user', { name: user.name, email: user.email, salt, passHash });
+      } else {
+        err.textContent = 'Email or password is wrong.';
+        return;
+      }
     }
 
-    save('jg_session', true);
+    save('jg_session', { active: true, email, issuedAt: Date.now() });
     location.href = 'dashboard.html';
   };
 
-
-/* ---------- 6c. NOT LOGGED IN -> go to login ---------- */
 } else if (!loggedIn) {
 
   location.replace('login.html');
 
-
-/* ---------- 6d. APP PAGES (sidebar + top bar) ---------- */
 } else {
 
-  // Edit this list to add or rename pages in the sidebar
   const links = [
     ['dashboard', 'Dashboard'],
     ['jobs',      'Find jobs'],
@@ -323,42 +418,50 @@ if (page === 'home') {
     ['profile',   'My profile']
   ];
 
-  // Sidebar
   document.body.insertAdjacentHTML('afterbegin', `
-    <aside class="side">
-      <a href="index.html" class="logo"><img src="LOGO1.png" alt="JobGenie home"></a>
-      ${links.map(([p, t]) => `<a href="${p}.html" class="${p === page ? 'on' : ''}">${t}</a>`).join('')}
-      <button class="out" id="logout">Log out</button>
+    <aside class="side" aria-label="Main navigation">
+      <a href="index.html" class="logo"><img src="LOGO1.png" alt="JobGenie home" width="1536" height="1024" decoding="async"></a>
+      ${links.map(([p, t]) => `<a href="${p}.html" class="${p === page ? 'on' : ''}">${esc(t)}</a>`).join('')}
+      <button class="out" type="button" id="logout">Log out</button>
     </aside>
-    <div class="shade"></div>`);
+    <div class="shade" aria-hidden="true"></div>`);
 
-  // Top bar (title comes from <main data-title="..." data-sub="...">)
   const main = $('main');
   main.insertAdjacentHTML('afterbegin', `
     <header class="top">
-      <button class="menu" aria-label="Open menu">☰</button>
-      <div class="ttl"><h1>${main.dataset.title}</h1><p>${main.dataset.sub}</p></div>
-      <button class="theme" id="theme" aria-label="Switch between light and dark mode">◐</button>
+      <button class="menu" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
+      <div class="ttl"><h1>${esc(main.dataset.title || '')}</h1><p>${esc(main.dataset.sub || '')}</p></div>
+      <button class="theme" type="button" id="theme" aria-label="Switch between light and dark mode">◐</button>
       <a href="profile.html" class="me" title="My profile"><span class="avatar"></span><span class="uname"></span></a>
     </header>`);
   setHeaderMe();
 
-  $('.menu').onclick  = () => document.body.classList.toggle('nav');
-  $('.shade').onclick = () => document.body.classList.remove('nav');
+  const menuBtn = $('.menu');
+  const closeNav = () => {
+    document.body.classList.remove('nav');
+    menuBtn.setAttribute('aria-expanded', 'false');
+  };
+  menuBtn.onclick = () => {
+    const open = document.body.classList.toggle('nav');
+    menuBtn.setAttribute('aria-expanded', String(open));
+  };
+  $('.shade').onclick = closeNav;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('nav')) closeNav();
+  });
   $('#theme').onclick = toggleTheme;
   $('#logout').onclick = () => { save('jg_session', false); location.href = 'index.html'; };
 }
 
 
 /* =========================================================
-   7. SCROLL ANIMATION
-   Any element with class="reveal" fades in when scrolled into view.
+   8. SCROLL ANIMATION
    ========================================================= */
 
 if ('IntersectionObserver' in window) {
   const watcher = new IntersectionObserver(entries => entries.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('in'); watcher.unobserve(e.target); }
-  }), { threshold: .15 });
+  }), { threshold: .12 });
   $$('.reveal').forEach(el => watcher.observe(el));
 } else {
   $$('.reveal').forEach(el => el.classList.add('in'));

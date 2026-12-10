@@ -28,6 +28,7 @@ class CameraProctor {
     this.detector = null;
     this.detectorKind = 'canvas';
     this.timer = null;
+    this.audioCtx = null;
 
     this.canvas = document.createElement('canvas');
     this.canvas.width = 96;
@@ -160,7 +161,9 @@ class CameraProctor {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      const ctx = new AC();
+      if (!this.audioCtx) this.audioCtx = new AC();
+      if (this.audioCtx.state === 'suspended') this.audioCtx.resume().catch(() => {});
+      const ctx = this.audioCtx;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';

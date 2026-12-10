@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My profile | JobGenie</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="profile">
@@ -18,25 +21,27 @@
       <div class="photo-row">
         <span class="avatar big" id="photoPreview"></span>
         <div>
-          <button type="button" class="btn" id="pick">Upload photo</button>
-          <button type="button" class="btn ghost" id="removePhoto">Remove</button>
-          <input type="file" id="photo" accept="image/*" hidden>
-          <p class="mute" style="font-size:.85rem;margin-top:6px">It is resized and kept on this device only.</p>
+          <div class="photo-actions">
+            <button type="button" class="btn" id="pick">Upload photo</button>
+            <button type="button" class="btn ghost" id="removePhoto">Remove</button>
+          </div>
+          <input type="file" id="photo" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+          <p class="mute" style="font-size:.85rem;margin-top:6px">JPEG, PNG, WebP, or GIF up to 5 MB. Resized and kept on this device only.</p>
         </div>
       </div>
 
       <!-- Details -->
       <label for="name">Full name</label>
-      <input id="name" autocomplete="name">
+      <input id="name" autocomplete="name" maxlength="120">
 
       <div class="two-in">
-        <div><label for="email">Email</label><input id="email" type="email"></div>
-        <div><label for="phone">Phone</label><input id="phone" type="tel"></div>
+        <div><label for="email">Email</label><input id="email" type="email" maxlength="120"></div>
+        <div><label for="phone">Phone</label><input id="phone" type="tel" maxlength="40"></div>
       </div>
 
       <div class="two-in">
-        <div><label for="college">College</label><input id="college"></div>
-        <div><label for="branch">Branch</label><input id="branch"></div>
+        <div><label for="college">College</label><input id="college" maxlength="120"></div>
+        <div><label for="branch">Branch</label><input id="branch" maxlength="120"></div>
       </div>
 
       <label for="role">Target role</label>
@@ -52,12 +57,12 @@
 
       <!-- Skills: suggestions come from the job list so they match -->
       <label for="skill">Skills (type one and press Enter)</label>
-      <input id="skill" list="skillList" autocomplete="off">
+      <input id="skill" list="skillList" autocomplete="off" maxlength="40">
       <datalist id="skillList"></datalist>
       <div class="chips" id="chips" style="margin-top:10px"></div>
 
       <label for="about">About you</label>
-      <textarea id="about" rows="4" placeholder="A few lines about your interests and goals"></textarea>
+      <textarea id="about" rows="4" maxlength="1500" placeholder="A few lines about your interests and goals"></textarea>
 
       <button class="btn" style="margin-top:18px">Save profile</button>
     </form>
@@ -82,129 +87,26 @@
 </main>
 
 
+<!-- Confirmation modal for permanent reset (Control 16) -->
+<div class="modal-backdrop" id="resetModal" hidden role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+  <div class="modal">
+    <h3 id="resetModalTitle">Delete all local data?</h3>
+    <p class="mute">This permanently removes the following from this browser:</p>
+    <ul>
+      <li>Account login and active session</li>
+      <li>Profile details and uploaded photo</li>
+      <li>Saved resume data</li>
+      <li>Skill test scores, mock interviews, and activity logs</li>
+    </ul>
+    <div class="acts">
+      <button type="button" class="btn danger-btn" id="confirmReset">Yes, delete everything</button>
+      <button type="button" class="btn ghost" id="cancelReset">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="security.js"></script>
 <script src="app.js"></script>
-<script>
-
-  /* =========================================================
-     1. FILL THE FORM WITH SAVED DATA
-     ========================================================= */
-
-  const ids = ['name', 'email', 'phone', 'college', 'branch', 'role', 'about'];
-  const p = load('jg_profile', {});
-  let skills = p.skills || [];
-
-  ids.forEach(k => $('#' + k).value = p[k] || '');
-  $('#skillList').innerHTML = ALL_SKILLS.map(s => `<option value="${s}">`).join('');
-
-  // Reads what is currently typed in the form
-  const read = () => {
-    const o = { skills };
-    ids.forEach(k => o[k] = $('#' + k).value.trim());
-    return o;
-  };
-
-
-  /* =========================================================
-     2. PROFILE STRENGTH + SKILL CHIPS
-     ========================================================= */
-
-  function update() {
-    const done = filled(read());
-    const pct = Math.round(done.length / 8 * 100);
-    const left = Object.keys(FIELDS).filter(k => !done.includes(k)).map(k => FIELDS[k].toLowerCase());
-
-    $('#pct').textContent = pct + '%';
-    $('#bar').style.width = pct + '%';
-    $('#missing').textContent = left.length ? 'Still to add: ' + left.join(', ') + '.' : 'Nothing missing. Nice work.';
-
-    $('#chips').innerHTML = skills.map((s, k) =>
-      `<button type="button" class="chip" data-i="${k}" aria-label="Remove ${esc(s)}">${esc(s)} ×</button>`).join('');
-  }
-
-  // Press Enter to add a skill
-  $('#skill').addEventListener('keydown', e => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const v = e.target.value.trim();
-    if (v && !skills.some(s => s.toLowerCase() === v.toLowerCase())) skills.push(v);
-    e.target.value = '';
-    update();
-  });
-
-  // Click a chip to remove the skill
-  $('#chips').onclick = e => {
-    const c = e.target.closest('.chip');
-    if (c) { skills.splice(+c.dataset.i, 1); update(); }
-  };
-
-  $('#form').addEventListener('input', update);
-
-
-  /* =========================================================
-     3. PROFILE PHOTO
-     The image is shrunk to 240 x 240 so it fits in browser storage.
-     ========================================================= */
-
-  const showPhoto = () => {
-    const photo = load('jg_photo', '');
-    const letter = (p.name || load('jg_user', {}).name || 'J')[0].toUpperCase();
-    $('#photoPreview').innerHTML = photo ? `<img src="${photo}" alt="Your profile photo">` : esc(letter);
-    setHeaderMe();   // also update the photo in the top bar
-  };
-
-  $('#pick').onclick = () => $('#photo').click();
-
-  $('#photo').onchange = e => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        // Crop to a square from the centre, then shrink
-        const size = Math.min(img.width, img.height);
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 240;
-        canvas.getContext('2d').drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, 240, 240);
-        save('jg_photo', canvas.toDataURL('image/jpeg', 0.85));
-        showPhoto();
-        toast('Photo updated');
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  };
-
-  $('#removePhoto').onclick = () => {
-    localStorage.removeItem('jg_photo');
-    showPhoto();
-    toast('Photo removed');
-  };
-
-
-  /* =========================================================
-     4. SAVE AND RESET
-     ========================================================= */
-
-  $('#form').onsubmit = e => {
-    e.preventDefault();
-    save('jg_profile', read());
-    log('Updated profile');
-    setHeaderMe();       // shows the new name in the top bar
-    toast('Profile saved');
-  };
-
-  $('#reset').onclick = () => {
-    if (!confirm('Delete your account and all your data from this browser?')) return;
-    localStorage.clear();
-    location.href = 'index.html';
-  };
-
-
-  update();
-  showPhoto();
-
-</script>
+<script src="pages/profile.js"></script>
 </body>
 </html>
