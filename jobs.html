@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Find jobs | JobGenie</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="jobs">
+<main data-title="Find jobs" data-sub="Search by title, or pick your skills to see the best fit first.">
+
+
+  <!-- ===== SEARCH + TYPE FILTERS ===== -->
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search by title, company or city" aria-label="Search jobs">
+    <div class="chips" id="filters"></div>
+  </div>
+
+
+  <!-- ===== FIND JOBS BY SKILL ===== -->
+  <section class="card finder">
+    <h3>Find jobs by skill</h3>
+    <p class="mute" style="margin-bottom:12px">Pick the skills you have. Roles that need the most of them come first.</p>
+    <div class="chips" id="skillChips"></div>
+    <div class="acts">
+      <button class="btn ghost" id="useMine">Use my profile skills</button>
+      <button class="btn ghost" id="clear">Clear</button>
+    </div>
+  </section>
+
+
+  <!-- ===== RESULTS ===== -->
+  <p class="mute" id="count" style="margin:16px 0 12px"></p>
+  <div class="grid" id="list"></div>
+
+</main>
+
+
+<script src="app.js"></script>
+<script>
+
+  const FILTERS = ['All', 'Internship', 'Full-time', 'Remote', 'Saved'];
+  let type = 'All';       // the selected type filter
+  let picked = [];        // the skills selected in the skill finder
+
+
+  /* ---------- Build the buttons ---------- */
+  $('#filters').innerHTML   = FILTERS.map(x => `<button class="chip ${x === type ? 'on' : ''}">${x}</button>`).join('');
+  $('#skillChips').innerHTML = ALL_SKILLS.map(s => `<button class="chip">${s}</button>`).join('');
+
+
+  /* ---------- Show the jobs that match everything selected ---------- */
+  function draw() {
+    const q = $('#q').value.toLowerCase();
+    const saved = load('jg_saved', []);
+    const hits = j => j.skills.filter(s => picked.includes(s)).length;   // how many picked skills a job needs
+
+    const list = JOBS
+      .filter(j =>
+        (type === 'All' || j.type === type || (type === 'Remote' && j.loc === 'Remote') || (type === 'Saved' && saved.includes(j.id))) &&
+        (j.title + j.company + j.loc).toLowerCase().includes(q) &&
+        (!picked.length || hits(j) > 0))
+      .sort((a, b) => hits(b) - hits(a));       // best skill match first
+
+    $('#count').textContent = list.length + (list.length === 1 ? ' role' : ' roles') + (picked.length ? ', best skill match first' : '');
+    $('#list').innerHTML = list.length
+      ? list.map(j => jobCard(j, picked)).join('')
+      : '<p class="mute">No roles match. Try fewer skills or another filter.</p>';
+  }
+
+
+  /* ---------- Clicks ---------- */
+
+  // Type filter (All, Internship, ...)
+  $('#filters').onclick = e => {
+    if (!e.target.matches('.chip')) return;
+    type = e.target.textContent;
+    $$('#filters .chip').forEach(c => c.classList.toggle('on', c === e.target));
+    draw();
+  };
+
+  // Skill chips (can pick many)
+  $('#skillChips').onclick = e => {
+    if (!e.target.matches('.chip')) return;
+    const s = e.target.textContent;
+    picked = picked.includes(s) ? picked.filter(x => x !== s) : [...picked, s];
+    e.target.classList.toggle('on');
+    draw();
+  };
+
+  // Select the skills from the profile
+  $('#useMine').onclick = () => {
+    const mine = mySkills();
+    picked = ALL_SKILLS.filter(s => mine.includes(s.toLowerCase()));
+    $$('#skillChips .chip').forEach(c => c.classList.toggle('on', picked.includes(c.textContent)));
+    if (!picked.length) toast('No profile skills match these jobs yet. Add some on your profile.');
+    draw();
+  };
+
+  $('#clear').onclick = () => {
+    picked = [];
+    $$('#skillChips .chip').forEach(c => c.classList.remove('on'));
+    draw();
+  };
+
+  $('#q').oninput = draw;
+
+  // Un-saving a job while on the "Saved" filter removes its card
+  document.addEventListener('click', e => { if (e.target.closest('[data-save]') && type === 'Saved') draw(); });
+
+
+  draw();
+
+</script>
+</body>
+</html>

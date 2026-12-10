@@ -1,0 +1,572 @@
+/* =========================================================
+   JOBGENIE STYLES
+   ---------------------------------------------------------
+    1. Basics (colours, fonts, reset)
+    2. Buttons and forms
+    3. App layout (sidebar, top bar)
+    4. Cards and grids
+    5. Dashboard
+    6. Jobs
+    7. Resume builder
+    8. Skill tests and mock interview
+    9. Profile
+   10. Login page
+   11. Homepage
+   12. Toast message
+   13. Mobile layout
+   14. Print (resume only)
+   ========================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap');
+
+
+/* =========================================================
+   1. BASICS
+   Change a colour here and it changes everywhere.
+   ========================================================= */
+
+:root {
+  --navy: #123d5b;     /* sidebar, hero, brand colour (matches the logo) */
+  --deep: #0b2a42;     /* very dark blue for text on gold */
+  --sky:  #1fb5e8;     /* genie blue */
+  --gold: #f5b82e;     /* main button colour */
+  --mint: #16a37f;     /* success / progress */
+  --red:  #d64550;     /* errors */
+
+  --bg:   #f2f6fa;     /* page background */
+  --card: #ffffff;     /* card background */
+  --ink:  #13283b;     /* main text */
+  --mute: #62768a;     /* grey text */
+  --line: #dde6ee;     /* borders */
+}
+
+/* Dark mode: same names, different values */
+[data-theme="dark"] {
+  --bg:   #0d1b29;
+  --card: #14263a;
+  --ink:  #e7eff7;
+  --mute: #8da3b8;
+  --line: #25405a;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+[hidden] { display: none !important; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.5;
+  transition: background .3s, color .3s;
+}
+
+h1, h2, h3 { font-family: 'Bricolage Grotesque', sans-serif; line-height: 1.15; }
+
+a { color: inherit; text-decoration: none; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+
+.mute, small { color: var(--mute); }
+
+
+/* =========================================================
+   2. BUTTONS AND FORMS
+   ========================================================= */
+
+.btn {
+  display: inline-block;
+  background: var(--gold);
+  color: var(--deep);
+  border: 0;
+  padding: 11px 20px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .15s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-2px); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.ghost { background: none; border: 1.5px solid var(--line); color: var(--ink); }
+
+label { display: block; font-weight: 700; font-size: .88rem; margin: 14px 0 5px; }
+
+input, select, textarea {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+input:focus, select:focus, textarea:focus { border-color: var(--sky); }
+textarea { resize: vertical; }
+
+.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+.check input { width: auto; }
+
+.err { color: var(--red); min-height: 1.4em; margin-top: 8px; font-size: .9rem; }
+
+/* Two inputs side by side (stacks on phones) */
+.two-in, .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.fgrid .full { grid-column: 1 / -1; }
+
+/* Small pill buttons: filters, tabs, skills */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  border-radius: 99px;
+  padding: 6px 15px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.chip.on { background: var(--sky); border-color: var(--sky); color: var(--deep); }
+
+
+/* =========================================================
+   3. APP LAYOUT (sidebar + top bar)
+   ========================================================= */
+
+.side {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 230px;
+  background: var(--navy);
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 20;
+  transition: transform .3s;
+}
+.side img { width: 100%; border-radius: 12px; margin-bottom: 16px; }
+
+.side a, .side .out {
+  display: block;
+  padding: 11px 14px;
+  color: #b9cfe0;
+  border-radius: 8px;
+  border: 0;
+  border-left: 4px solid transparent;
+  background: none;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.side a:hover, .side .out:hover { color: #fff; background: #ffffff14; }
+.side a.on { color: #fff; border-left-color: var(--gold); background: #ffffff1c; }
+.side a.logo { padding: 0; }
+.side a.logo:hover { background: none; }
+.side .out { margin-top: auto; }
+
+.shade { display: none; position: fixed; inset: 0; background: #0008; z-index: 15; }
+
+main { margin-left: 230px; padding: 28px 32px 60px; max-width: 1180px; }
+
+/* Top bar: menu button, title, theme button, photo + name */
+.top { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+.ttl { flex: 1; min-width: 0; }
+.top h1 { font-size: 1.9rem; }
+.top p { color: var(--mute); }
+
+.menu, .theme {
+  width: 42px; height: 42px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.menu { display: none; }
+
+.me { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+
+.avatar {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--deep);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar.big { width: 84px; height: 84px; font-size: 2rem; }
+
+
+/* =========================================================
+   4. CARDS AND GRIDS
+   ========================================================= */
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; transition: background .3s; }
+
+.grid     { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.stack    { display: grid; gap: 14px; }
+
+.sec { font-size: 1.2rem; margin: 26px 0 12px; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.tag  { font-size: .78rem; padding: 3px 10px; border-radius: 99px; background: rgba(31,181,232,.16); color: #0b6a8e; }
+.tag.have { background: rgba(22,163,127,.18); color: #0d7a5c; }   /* a skill you already have */
+.tag.pick { background: var(--gold); color: var(--deep); }        /* a skill you selected */
+[data-theme="dark"] .tag      { color: #7fd3f2; }
+[data-theme="dark"] .tag.have { color: #5fe0b8; }
+[data-theme="dark"] .tag.pick { color: var(--deep); }
+
+.acts { display: flex; gap: 10px; }
+
+.row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border: 0; }
+
+/* Progress bar (width is animated from 0) */
+.meter { height: 9px; background: var(--line); border-radius: 9px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--mint); border-radius: 9px; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+
+/* Circular progress. JS sets --p (0 to 100) and it fills smoothly */
+@property --p { syntax: '<number>'; initial-value: 0; inherits: false; }
+.ring {
+  --fill: var(--gold); --track: #ffffff26; --inner: var(--navy);
+  width: 130px; height: 130px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: --p 1.4s ease-out;
+  background: conic-gradient(var(--fill) calc(var(--p) * 1%), var(--track) 0);
+}
+.ring b {
+  width: 102px; height: 102px;
+  border-radius: 50%;
+  background: var(--inner);
+  display: grid;
+  place-items: center;
+  font: 800 1.6rem 'Bricolage Grotesque', sans-serif;
+}
+.ring.light { --fill: var(--sky); --track: var(--line); --inner: var(--card); }
+
+
+/* =========================================================
+   5. DASHBOARD
+   ========================================================= */
+
+.wish {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 28px;
+  align-items: center;
+  margin-bottom: 16px;
+  background: var(--navy);
+  color: #fff;
+  border-radius: 20px;
+  padding: 30px;
+}
+.wish h2 { font-size: 1.8rem; margin-bottom: 6px; }
+.wish p  { color: #c4d8e8; margin-bottom: 16px; max-width: 46ch; }
+.ringbox { text-align: center; }
+.ringbox small { color: #c4d8e8; display: block; margin-top: 6px; }
+
+.stat b { display: block; font: 800 1.9rem 'Bricolage Grotesque', sans-serif; }
+
+.wishcard { border-top: 5px solid var(--sky); }
+.wishcard:nth-child(2) { border-top-color: var(--gold); }
+.wishcard:nth-child(3) { border-top-color: var(--mint); }
+.wishcard:hover { border-color: var(--sky); }
+.wishcard p { color: var(--mute); margin-top: 6px; }
+
+/* Growth chart */
+.chart { display: flex; align-items: flex-end; gap: 10px; height: 170px; margin: 14px 0 6px; }
+.col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.col i { display: block; width: 100%; max-width: 38px; height: 0; border-radius: 8px 8px 0 0; background: var(--sky); transition: height .9s cubic-bezier(.2,.8,.2,1); }
+.col i.interview { background: var(--gold); }
+.col small { font-size: .75rem; }
+.legend { display: flex; gap: 16px; font-size: .85rem; color: var(--mute); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+
+.trend { font: 800 1.7rem 'Bricolage Grotesque', sans-serif; }
+.trend.up   { color: var(--mint); }
+.trend.down { color: var(--red); }
+
+.brk { margin: 14px 0; }
+.brk div:first-child { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: 5px; }
+
+
+/* =========================================================
+   6. JOBS
+   ========================================================= */
+
+.bar { display: grid; gap: 12px; margin-bottom: 14px; }
+.label { font-size: .82rem; font-weight: 700; color: var(--mute); margin-top: 12px; }
+.fit   { font-size: .85rem; color: var(--mute); margin: -4px 0 14px; }
+.finder h3 { margin-bottom: 4px; }
+.finder .acts { margin-top: 14px; }
+
+
+/* =========================================================
+   7. RESUME BUILDER
+   ========================================================= */
+
+.split  { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.switch { display: none; gap: 8px; margin-bottom: 14px; }
+
+.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.entry { position: relative; border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 2px; }
+.entry .x { position: absolute; right: 0; top: 8px; border: 0; background: none; font-size: 1.3rem; color: var(--mute); cursor: pointer; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--card); outline: 2px solid transparent; cursor: pointer; }
+.swatch.on { outline-color: var(--ink); }
+#editor > .card, #blocks > .card { margin-bottom: 16px; }
+
+/* The resume page itself. It always stays white, even in dark mode. */
+.paper {
+  --pad: 34px;
+  --accent: #123d5b;
+  background: #fff;
+  color: #1b1b1b;
+  border: 1px solid var(--line);
+  padding: var(--pad);
+  min-height: 640px;
+  font-size: .9rem;
+  line-height: 1.45;
+}
+.paper h2 { font-size: 1.8rem; }
+.paper h3 { font-size: .95rem; margin: 16px 0 6px; color: var(--accent); }
+.paper ul { padding-left: 18px; }
+.paper .item { margin-bottom: 8px; }
+.paper .line { display: flex; justify-content: space-between; gap: 10px; }
+.paper .role, .paper .contact { color: #555; }
+
+/* Template 1: Classic (serif, centred, thin rules) */
+.paper.classic { font-family: Georgia, serif; }
+.paper.classic .rhead { text-align: center; }
+.paper.classic h3 { border-bottom: 1.5px solid var(--accent); padding-bottom: 2px; }
+
+/* Template 2: Modern (coloured header band) */
+.paper.modern { font-family: 'DM Sans', sans-serif; }
+.paper.modern .rhead { background: var(--accent); color: #fff; margin: calc(var(--pad) * -1) calc(var(--pad) * -1) 6px; padding: var(--pad); }
+.paper.modern .rhead .role, .paper.modern .rhead .contact { color: #ffffffcc; }
+.paper.modern h3 { border-left: 4px solid var(--accent); padding-left: 8px; }
+
+/* Template 3: Minimal (small, airy, left aligned) */
+.paper.minimal { font-family: 'DM Sans', sans-serif; font-size: .85rem; }
+.paper.minimal h2 { font-weight: 600; }
+.paper.minimal h3 { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; }
+
+
+/* =========================================================
+   8. SKILL TESTS AND MOCK INTERVIEW
+   ========================================================= */
+
+.qbox h2 { font-size: 1.5rem; margin: 14px 0; }
+.qbox textarea { margin-bottom: 14px; }
+
+.opt {
+  display: block; width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  margin-top: 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  cursor: pointer;
+}
+.opt:hover:not(:disabled) { border-color: var(--sky); }
+.opt.right { border-color: var(--mint); background: rgba(22,163,127,.18); }
+.opt.wrong { border-color: var(--red);  background: rgba(214,69,80,.18); }
+
+.score-wrap { display: flex; align-items: center; gap: 24px; margin: 6px 0 18px; }
+.score-wrap h2 { font-size: 1.6rem; }
+.tip { display: block; margin-top: 2px; }
+
+
+/* =========================================================
+   9. PROFILE
+   ========================================================= */
+
+.photo-row { display: flex; align-items: center; gap: 18px; margin-bottom: 6px; }
+.danger { border-color: var(--red); margin-top: 16px; }
+
+
+/* =========================================================
+   10. LOGIN PAGE
+   ========================================================= */
+
+.auth { display: grid; grid-template-columns: 1.1fr 1fr; min-height: 100vh; }
+.art { background: var(--navy); display: grid; place-content: center; gap: 18px; padding: 32px; text-align: center; color: #c9dcec; }
+.art img { width: min(560px, 100%); animation: float 5s ease-in-out infinite; }
+.art p { max-width: 38ch; margin: auto; }
+
+.panel { display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 560px; margin: auto; padding: 40px clamp(24px, 7vw, 80px); }
+.panel h1 { font-size: 2rem; }
+.panel .btn { width: 100%; margin-top: 18px; padding: 13px; }
+.back { color: var(--mute); margin-bottom: 18px; display: inline-block; }
+
+.tabs { display: flex; background: var(--line); border-radius: 10px; padding: 4px; margin-bottom: 28px; }
+.tabs button { flex: 1; border: 0; background: none; padding: 9px; border-radius: 7px; font-weight: 700; cursor: pointer; color: var(--mute); }
+.tabs .on { background: var(--card); color: var(--ink); }
+
+@keyframes float { 50% { transform: translateY(-12px); } }
+
+
+/* =========================================================
+   11. HOMEPAGE
+   ========================================================= */
+
+/* Navigation bar */
+.hnav {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 24px;
+  padding: 14px clamp(18px, 5vw, 64px);
+  background: var(--navy);
+  color: #fff;
+  transition: box-shadow .3s;
+}
+.hnav.stuck { box-shadow: 0 6px 20px #0004; }
+.brand  { font: 800 1.5rem 'Bricolage Grotesque', sans-serif; margin-right: auto; }
+.hlinks { display: flex; gap: 26px; color: #c4d8e8; }
+.hlinks a:hover, .hcta a:hover { color: #fff; }
+.hcta   { display: flex; align-items: center; gap: 18px; }
+.hcta a:not(.btn) { color: #c4d8e8; }
+.hcta .btn:hover { color: var(--deep); }
+
+/* Hero (first screen) */
+.hero {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: 1.05fr 1fr; gap: 30px; align-items: center;
+  min-height: calc(100vh - 66px);
+  padding: 60px clamp(18px, 5vw, 64px) 80px;
+  background: var(--navy);
+  color: #fff;
+}
+.hero h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); letter-spacing: -.02em; }
+.hero h1 span { display: block; }
+.hero .lead { color: #c4d8e8; font-size: 1.15rem; max-width: 46ch; margin-top: 18px; }
+.hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+.btn.light { background: none; border: 1.5px solid #ffffff55; color: #fff; }
+.hero-art img { width: 100%; max-width: 640px; display: block; margin: auto; animation: float 5s ease-in-out infinite; }
+
+/* Little stars that twinkle, like the ones in the logo */
+.spark { position: absolute; left: var(--x); top: var(--y); color: var(--gold); font-size: 1.2rem; opacity: 0; animation: twinkle 3.2s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes twinkle { 50% { opacity: .9; transform: scale(1.1) rotate(45deg); } }
+
+/* Hero entrance: each element slides up one after another */
+.rise { animation: rise .8s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0s); }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+
+/* Scroll reveal (JS adds .in when the element comes into view) */
+.js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s, transform .6s; }
+.js .reveal.in { opacity: 1; transform: none; }
+
+/* Page sections */
+.band { max-width: 1200px; margin: auto; padding: 84px clamp(18px, 5vw, 64px); }
+.band h2 { font-size: clamp(1.8rem, 3.5vw, 2.6rem); }
+
+.feat-wrap { display: grid; grid-template-columns: 1fr 1.4fr; gap: 50px; }
+.flist div { padding: 18px 0; border-top: 1.5px solid var(--line); transition: border-color .3s; }
+.flist div:hover { border-top-color: var(--gold); }
+.flist h3 { font-size: 1.15rem; margin-bottom: 4px; }
+.flist p { color: var(--mute); }
+
+/* Skill matcher demo */
+.try { background: var(--navy); color: #fff; }
+.try .band { padding-top: 70px; padding-bottom: 70px; }
+.try .chip { background: none; border-color: #ffffff44; color: #fff; }
+.try .chip.on { background: var(--gold); border-color: var(--gold); color: var(--deep); }
+#demoChips { margin: 22px 0; }
+.demo-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ffffff22; }
+.demo-row .meter { width: 150px; background: #ffffff26; }
+.demo-row small { color: #c4d8e8; }
+
+/* How it works */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 36px; }
+.steps b { font: 800 2.4rem 'Bricolage Grotesque', sans-serif; color: var(--sky); }
+.steps h3 { margin: 4px 0; }
+.steps p { color: var(--mute); }
+
+.cta-band { background: var(--navy); color: #fff; border-radius: 24px; padding: 54px 24px; text-align: center; }
+.cta-band p { color: #c4d8e8; margin: 10px 0 24px; }
+
+.foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 28px clamp(18px, 5vw, 64px); border-top: 1px solid var(--line); color: var(--mute); }
+
+
+/* =========================================================
+   12. TOAST MESSAGE
+   ========================================================= */
+
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translate(-50%, 30px);
+  background: var(--deep); color: #fff;
+  padding: 12px 20px; border-radius: 10px;
+  opacity: 0; pointer-events: none;
+  transition: .3s; z-index: 50;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+
+/* =========================================================
+   13. MOBILE LAYOUT
+   ========================================================= */
+
+@media (max-width: 860px) {
+  /* app pages: sidebar slides in from the left */
+  .side { transform: translateX(-100%); }
+  body.nav .side { transform: none; }
+  body.nav .shade { display: block; }
+  main { margin: 0; padding: 20px 16px 50px; }
+  .menu { display: block; }
+
+  .split, .wish, .auth { grid-template-columns: 1fr; }
+  .wish { justify-items: start; padding: 24px; }
+  .art { padding: 20px; }
+  .art img { width: min(300px, 80%); }
+  .art p { display: none; }
+
+  /* resume: show either the form or the preview */
+  .switch { display: flex; }
+  .pane { display: none; }
+  body.vp .pane { display: block; }
+  body.vp #editor { display: none; }
+
+  /* homepage */
+  .hlinks { display: none; }
+  .hero { grid-template-columns: 1fr; min-height: 0; padding: 40px 18px 60px; }
+  .hero-art img { max-width: 420px; }
+  .feat-wrap, .steps { grid-template-columns: 1fr; }
+  .band { padding-top: 56px; padding-bottom: 56px; }
+}
+
+@media (max-width: 600px) { .uname { display: none; } }
+@media (max-width: 480px) {
+  .two-in, .fgrid { grid-template-columns: 1fr; }
+  .top h1 { font-size: 1.5rem; }
+  .demo-row { flex-direction: column; align-items: flex-start; }
+}
+
+
+/* =========================================================
+   14. PRINT (only the resume is printed)
+   ========================================================= */
+
+@page { size: A4; margin: 0; }
+
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: #fff; }
+  .side, .top, .noprint, .shade, .switch { display: none !important; }
+  main { margin: 0; padding: 0; max-width: none; }
+  .split { display: block; }
+  .pane { display: block !important; }
+  #editor { display: none !important; }
+  .paper { --pad: 16mm; border: 0; min-height: 0; }
+}
+
+/* People who prefer less motion get none */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .js .reveal { opacity: 1; transform: none; }
+}

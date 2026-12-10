@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard | JobGenie</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="dashboard">
+<main data-title="Dashboard" data-sub="Your career at a glance.">
+
+
+  <!-- ===== TOP BANNER: readiness ring + your next step ===== -->
+  <section class="wish">
+    <div class="ringbox">
+      <div class="ring" id="ring"><b id="pct">0%</b></div>
+      <small>Job readiness</small>
+    </div>
+    <div>
+      <h2 id="hello"></h2>
+      <p id="msg"></p>
+      <a class="btn" href="profile.html" id="cta">Next step</a>
+    </div>
+  </section>
+
+
+  <!-- ===== NUMBERS ===== -->
+  <div class="grid">
+    <div class="card stat"><b id="sTests">0</b>Skill tests taken</div>
+    <div class="card stat"><b id="sInts">0</b>Interviews given</div>
+    <div class="card stat"><b id="sApplied">0</b>Applications sent</div>
+    <div class="card stat"><b id="sSaved">0</b>Jobs saved</div>
+  </div>
+
+
+  <!-- ===== GROWTH CHART + READINESS BREAKDOWN ===== -->
+  <div class="grid two" style="margin-top:16px">
+
+    <section class="card">
+      <h2 style="font-size:1.2rem">Overall growth</h2>
+      <div id="trend"></div>
+      <div class="chart" id="chart"></div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--sky)"></i>Skill test</span>
+        <span><i class="dot" style="background:var(--gold)"></i>Interview</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="font-size:1.2rem">What makes up your readiness</h2>
+      <div id="breakdown"></div>
+    </section>
+
+  </div>
+
+
+  <!-- ===== QUICK ACTIONS ===== -->
+  <h2 class="sec">Make a wish</h2>
+  <div class="grid">
+    <a class="card wishcard" href="resume.html"><h3>Build a resume</h3><p>Pick a template, fill in your details and save it as a PDF.</p></a>
+    <a class="card wishcard" href="jobs.html"><h3>Find a job</h3><p>Search by skill and see how well you match each role.</p></a>
+    <a class="card wishcard" href="interview.html"><h3>Practice an interview</h3><p>Answer questions and get a score out of 100.</p></a>
+  </div>
+
+
+  <!-- ===== JOBS + ACTIVITY ===== -->
+  <div class="grid two">
+    <section><h2 class="sec">Best matches for you</h2><div class="stack" id="jobs"></div></section>
+    <section><h2 class="sec">Recent activity</h2><div class="card" id="log"></div></section>
+  </div>
+
+</main>
+
+
+<script src="app.js"></script>
+<script>
+
+  /* ---------- Saved data ---------- */
+  const p       = load('jg_profile', {});
+  const tests   = load('jg_tests', []);
+  const ints    = load('jg_interviews', []);
+  const applied = load('jg_applied', []);
+  const ready   = readiness();
+  const hour    = new Date().getHours();
+
+
+  /* ---------- 1. Greeting and "next step" ----------
+     Each row: [is this still to do?, button text, link, message]
+     The first row that is still to do becomes the next step. */
+  const steps = [
+    [profilePct() < 100, 'Finish your profile',    'profile.html',   'Your profile fills in your resume and your job matches.'],
+    [resumePct() < 80,   'Build your resume',      'resume.html',    'A strong resume is the first thing employers see.'],
+    [!tests.length,      'Take a skill test',      'tests.html',     'A short quiz shows which skills need work.'],
+    [!ints.length,       'Practice an interview',  'interview.html', 'Five questions and a score out of 100.'],
+    [!applied.length,    'Apply to a job',         'jobs.html',      'You are ready. Find a role that matches your skills.']
+  ];
+  const next = steps.find(s => s[0]) || [0, 'Find more jobs', 'jobs.html', 'You are all set up. Keep practicing and applying.'];
+
+  $('#hello').textContent = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + ', ' + (p.name || 'there').split(' ')[0] + '.';
+  $('#msg').textContent = next[3];
+  $('#cta').textContent = next[1];
+  $('#cta').href = next[2];
+
+
+  /* ---------- 2. Readiness ring (fills once, numbers count up) ---------- */
+  setTimeout(() => $('#ring').style.setProperty('--p', ready), 100);
+  let n = 0;
+  const counter = setInterval(() => { $('#pct').textContent = Math.min(++n, ready) + '%'; if (n >= ready) clearInterval(counter); }, 14);
+
+
+  /* ---------- 3. Numbers ---------- */
+  $('#sTests').textContent   = tests.length;
+  $('#sInts').textContent    = ints.length;
+  $('#sApplied').textContent = applied.length;
+  $('#sSaved').textContent   = load('jg_saved', []).length;
+
+
+  /* ---------- 4. Growth chart ----------
+     Tests and interviews together, oldest to newest, last 8 only. */
+  const all = [
+    ...tests.map(x => ({ ...x, kind: 'test' })),
+    ...ints.map(x => ({ ...x, kind: 'interview' }))
+  ].sort((a, b) => a.time - b.time);
+
+  $('#chart').innerHTML = all.length
+    ? all.slice(-8).map(x => `<div class="col" title="${esc(x.topic)}"><i class="${x.kind}" data-h="${x.score}"></i><small>${x.score}</small></div>`).join('')
+    : '<p class="mute">Take a skill test or a mock interview and your scores show up here.</p>';
+
+  // Growth = average of newer scores minus average of older scores
+  if (all.length >= 2) {
+    const half = Math.floor(all.length / 2);
+    const diff = avg(all.slice(half)) - avg(all.slice(0, half));
+    const word = diff > 0 ? 'Up ' + diff + ' points' : diff < 0 ? 'Down ' + Math.abs(diff) + ' points' : 'No change';
+    $('#trend').innerHTML = `<p class="trend ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${word}</p><p class="mute">Your newer scores compared with your older ones.</p>`;
+  } else {
+    $('#trend').innerHTML = '<p class="mute">Complete two or more tests or interviews to see your growth.</p>';
+  }
+
+
+  /* ---------- 5. Readiness breakdown ---------- */
+  const parts = [
+    ['Profile',     profilePct()],
+    ['Resume',      resumePct()],
+    ['Skill tests', avg(tests)],
+    ['Interviews',  avg(ints)]
+  ];
+  $('#breakdown').innerHTML = parts.map(([name, v]) =>
+    `<div class="brk"><div><span>${name}</span><b>${v}%</b></div><div class="meter"><i data-w="${v}"></i></div></div>`
+  ).join('');
+
+
+  /* ---------- 6. Best job matches (by your profile skills) ---------- */
+  const ranked = [...JOBS].sort((a, b) => matchInfo(b).pct - matchInfo(a).pct);
+  $('#jobs').innerHTML = ranked.slice(0, 3).map(j => jobCard(j)).join('');
+
+
+  /* ---------- 7. Recent activity ---------- */
+  const activity = load('jg_log', []);
+  $('#log').innerHTML = activity.length
+    ? activity.slice(0, 6).map(x => `<p class="row"><span>${esc(x.text)}</span><small>${new Date(x.time).toLocaleDateString([], { day: 'numeric', month: 'short' })}</small></p>`).join('')
+    : '<p class="mute">Nothing yet. Save a job or take a test and it shows up here.</p>';
+
+
+  grow();   // starts the bar animations
+
+</script>
+</body>
+</html>

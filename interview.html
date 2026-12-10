@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mock interview | JobGenie</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="interview">
+<main data-title="Mock interview" data-sub="Five questions. Answer like it's the real thing and get a score.">
+
+
+  <!-- ===== STEP 1: choose a topic ===== -->
+  <section class="card" id="setup" style="max-width:560px">
+    <label for="role">Pick a topic</label>
+    <select id="role"></select>
+    <button class="btn" id="start" style="margin-top:18px">Start interview</button>
+
+    <h3 style="margin-top:26px;font-size:1.05rem">Your past rounds</h3>
+    <div id="history"></div>
+  </section>
+
+
+  <!-- ===== STEP 2: answer questions ===== -->
+  <section class="card qbox" id="run" hidden style="max-width:720px">
+    <div class="meter"><i id="bar"></i></div>
+    <small id="count"></small>
+    <h2 id="q"></h2>
+    <textarea id="ans" rows="6" placeholder="Type your answer here" aria-label="Your answer"></textarea>
+    <button class="btn" id="next">Next question</button>
+  </section>
+
+
+  <!-- ===== STEP 3: score ===== -->
+  <section class="card" id="done" hidden style="max-width:720px">
+    <div class="score-wrap">
+      <div class="ring light" id="ring"><b id="pct">0</b></div>
+      <div><h2 id="verdict"></h2><p class="mute" id="detail"></p></div>
+    </div>
+
+    <div id="results"></div>
+
+    <p class="mute" style="margin:14px 0;font-size:.85rem">
+      Scores are based on key terms, answer depth and examples. Treat them as a guide, not a final verdict.
+    </p>
+    <a class="btn" href="interview.html">Practice again</a>
+  </section>
+
+</main>
+
+
+<script src="app.js"></script>
+<script>
+
+  /* =========================================================
+     1. QUESTIONS
+     Each question: [question, [key terms a good answer mentions]]
+     Add more questions to any list and they appear automatically.
+     ========================================================= */
+
+  const BANK = {
+    'Web development': [
+      ['Explain the difference between let, const and var.',                  ['scope', 'block', 'reassign', 'hoist', 'function']],
+      ['What happens when you type a URL in the browser and press Enter?',    ['dns', 'server', 'request', 'response', 'render', 'http']],
+      ['How do you make a website responsive?',                               ['media quer', 'flexbox', 'grid', 'viewport', 'mobile', 'relative']],
+      ['What is the difference between == and === in JavaScript?',            ['type', 'coercion', 'strict', 'value', 'compare']],
+      ['Describe a project you built and the hardest bug you fixed in it.',   ['project', 'bug', 'debug', 'fixed', 'learned', 'tested']]
+    ],
+    'Backend and databases': [
+      ['What is REST and what makes an API RESTful?',                         ['http', 'get', 'post', 'resource', 'stateless', 'json']],
+      ['Explain SQL joins with an example.',                                  ['inner', 'left', 'table', 'key', 'match', 'rows']],
+      ['What is the difference between authentication and authorization?',    ['identity', 'login', 'permission', 'role', 'token', 'access']],
+      ['How would you design a URL shortener?',                               ['hash', 'database', 'redirect', 'unique', 'id', 'cache']],
+      ['Why use a database index, and what does it cost?',                    ['search', 'faster', 'lookup', 'write', 'storage', 'query']]
+    ],
+    'DSA and core CS': [
+      ['Explain the difference between an array and a linked list.',          ['index', 'memory', 'insert', 'pointer', 'contiguous', 'access']],
+      ['Compare O(n) and O(log n) with an example.',                          ['time', 'input', 'binary search', 'grows', 'loop', 'halves']],
+      ['How does a hash map work internally?',                                ['hash', 'key', 'bucket', 'collision', 'array', 'constant']],
+      ['Explain recursion and when you would avoid it.',                      ['base case', 'stack', 'call', 'itself', 'overflow', 'iteration']],
+      ['What is the difference between a process and a thread?',              ['memory', 'share', 'lightweight', 'context', 'cpu', 'isolated']]
+    ],
+    'HR round': [
+      ['Tell me about yourself.',                                             ['student', 'project', 'skills', 'interested', 'role', 'learning']],
+      ['Why do you want to work in software development?',                    ['problem', 'build', 'learn', 'impact', 'create', 'technology']],
+      ['Describe a time you disagreed with a teammate. What happened?',       ['team', 'listened', 'discussed', 'solution', 'result', 'communicat']],
+      ['What is your biggest weakness?',                                      ['improve', 'learning', 'working on', 'example', 'feedback', 'practice']],
+      ['Where do you see yourself in three years?',                           ['grow', 'learn', 'role', 'team', 'skills', 'lead']]
+    ]
+  };
+
+
+  /* =========================================================
+     2. SCORING
+     Each answer is marked out of 10:
+       5 points  relevance  (does it mention the key terms?)
+       3 points  depth      (is it long enough, not too long?)
+       2 points  clarity    (1 for an example, 1 for a reason)
+     ========================================================= */
+
+  function scoreAnswer(answer, terms) {
+    const text  = answer.toLowerCase();
+    const words = answer.split(/\s+/).filter(Boolean).length;
+
+    if (!words) return { total: 0, tips: ['Skipped. Even a short answer scores better than none.'] };
+
+    // Relevance: mentioning about 60% of the key terms gives full marks
+    const hits   = terms.filter(t => text.includes(t));
+    const needed = Math.ceil(terms.length * 0.6);
+    const relevance = Math.min(1, hits.length / needed) * 5;
+
+    // Depth
+    const depth = (words < 10 ? 0 : words < 30 ? 0.5 : words <= 160 ? 1 : 0.7) * 3;
+
+    // Clarity
+    const example = /(for example|for instance|e\.g|such as)/.test(text);
+    const reason  = /(because|so that|therefore|as a result|which means)/.test(text);
+    const clarity = (example ? 1 : 0) + (reason ? 1 : 0);
+
+    // Tips: what to improve
+    const tips = [];
+    if (hits.length < needed) tips.push('Try mentioning: ' + terms.filter(t => !hits.includes(t)).slice(0, 3).join(', ') + '.');
+    if (words < 30)           tips.push('Add more detail (aim for 40 to 120 words).');
+    if (words > 160)          tips.push('Shorten it to the main points.');
+    if (!example)             tips.push('Add a real example.');
+
+    return { total: Math.round((relevance + depth + clarity) * 10) / 10, tips };
+  }
+
+
+  /* =========================================================
+     3. SETUP SCREEN
+     ========================================================= */
+
+  let qs = [], i = 0, answers = [], topic = '';
+
+  $('#role').innerHTML = Object.keys(BANK).map(k => `<option>${k}</option>`).join('');
+
+  // Last 5 rounds
+  const past = load('jg_interviews', []).slice(-5).reverse();
+  $('#history').innerHTML = past.length
+    ? past.map(t => `<p class="row"><span>${esc(t.topic)}</span><b>${t.score}/100</b></p>`).join('')
+    : '<p class="mute">No rounds yet.</p>';
+
+  $('#start').onclick = () => {
+    topic = $('#role').value;
+    qs = BANK[topic];
+    i = 0; answers = [];
+    $('#setup').hidden = true;
+    $('#run').hidden = false;
+    show();
+  };
+
+
+  /* =========================================================
+     4. QUESTIONS
+     ========================================================= */
+
+  function show() {
+    $('#q').textContent = qs[i][0];
+    $('#count').textContent = `Question ${i + 1} of ${qs.length}`;
+    $('#bar').style.width = (i / qs.length * 100) + '%';
+    $('#next').textContent = i === qs.length - 1 ? 'Finish and see score' : 'Next question';
+    $('#ans').value = '';
+    $('#ans').focus();
+  }
+
+  $('#next').onclick = () => {
+    answers.push($('#ans').value.trim());
+    ++i < qs.length ? show() : finish();
+  };
+
+
+  /* =========================================================
+     5. RESULT
+     ========================================================= */
+
+  function finish() {
+    const marked = qs.map((q, k) => scoreAnswer(answers[k], q[1]));
+    const score  = Math.round(marked.reduce((s, m) => s + m.total, 0) / (qs.length * 10) * 100);
+
+    // Save the round so the dashboard can use it
+    save('jg_interviews', [...load('jg_interviews', []), { topic, score, time: Date.now() }]);
+    log(`Mock interview (${topic}): ${score}/100`);
+
+    $('#run').hidden = true;
+    $('#done').hidden = false;
+    $('#verdict').textContent = score >= 80 ? 'Strong round' : score >= 60 ? 'Good round' : score >= 40 ? 'Getting there' : 'Needs practice';
+    $('#detail').textContent = `${topic}. Your score out of 100.`;
+
+    // One row per question: question, score, tips
+    $('#results').innerHTML = qs.map((q, k) => `
+      <div class="row">
+        <span>${esc(q[0])}${marked[k].tips.map(t => `<small class="tip">${esc(t)}</small>`).join('')}</span>
+        <b>${marked[k].total}/10</b>
+      </div>`).join('');
+
+    // Ring fills and the number counts up
+    setTimeout(() => $('#ring').style.setProperty('--p', score), 100);
+    let n = 0;
+    const t = setInterval(() => { $('#pct').textContent = Math.min(++n, score); if (n >= score) clearInterval(t); }, 14);
+  }
+
+</script>
+</body>
+</html>

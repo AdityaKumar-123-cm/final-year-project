@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JobGenie | Your career partner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="home">
+
+
+  <!-- ===== NAVIGATION BAR ===== -->
+  <nav class="hnav">
+    <a href="index.html" class="brand">JobGenie</a>
+
+    <div class="hlinks">
+      <a href="#features">Features</a>
+      <a href="#try">Try it</a>
+      <a href="#steps">How it works</a>
+    </div>
+
+    <div class="hcta">
+      <a href="login.html" id="navLogin">Log in</a>
+      <a href="login.html?mode=signup" class="btn start">Get started</a>
+    </div>
+  </nav>
+
+
+  <!-- ===== HERO (first screen) ===== -->
+  <header class="hero">
+
+    <!-- twinkling stars (decoration only) -->
+    <span class="spark" style="--x:6%;  --y:18%; --d:0s"   aria-hidden="true">✦</span>
+    <span class="spark" style="--x:44%; --y:10%; --d:.8s"  aria-hidden="true">✦</span>
+    <span class="spark" style="--x:52%; --y:72%; --d:1.6s" aria-hidden="true">✦</span>
+    <span class="spark" style="--x:90%; --y:14%; --d:2.2s" aria-hidden="true">✦</span>
+    <span class="spark" style="--x:12%; --y:82%; --d:1.1s" aria-hidden="true">✦</span>
+
+    <div>
+      <h1>
+        <span class="rise" style="--d:.1s">Build the resume.</span>
+        <span class="rise" style="--d:.35s">Find the role.</span>
+        <span class="rise" style="--d:.6s">Ace the interview.</span>
+      </h1>
+
+      <p class="lead rise" style="--d:.9s">
+        JobGenie is a career partner for students and freshers. Everything between your degree and your first offer, in one place.
+      </p>
+
+      <div class="hero-actions rise" style="--d:1.1s">
+        <a href="login.html?mode=signup" class="btn start">Get started free</a>
+        <a href="#features" class="btn light">See what's inside</a>
+      </div>
+    </div>
+
+    <div class="hero-art rise" style="--d:.5s">
+      <img src="LOGO1.png" alt="JobGenie genie pointing at a rising arrow">
+    </div>
+  </header>
+
+
+  <!-- ===== FEATURES ===== -->
+  <section class="band" id="features">
+    <div class="feat-wrap">
+
+      <div class="reveal">
+        <h2>Everything between "graduated" and "hired"</h2>
+        <p class="mute" style="margin-top:14px">Six tools that work together. Fill in your profile once and the rest builds on it.</p>
+      </div>
+
+      <div class="flist">
+        <div class="reveal">
+          <h3>Resume builder</h3>
+          <p>Three clean templates, a live preview and a checker that tells you what to improve. Save it as a PDF.</p>
+        </div>
+        <div class="reveal">
+          <h3>Jobs matched to your skills</h3>
+          <p>Pick the skills you have and see roles ranked by match, plus the skills you still need to learn.</p>
+        </div>
+        <div class="reveal">
+          <h3>Skill tests</h3>
+          <p>Short quizzes on JavaScript, Python, SQL and core CS so you know where you stand.</p>
+        </div>
+        <div class="reveal">
+          <h3>Mock interviews with a score</h3>
+          <p>Answer real questions and get marked on relevance, depth and clarity.</p>
+        </div>
+        <div class="reveal">
+          <h3>Progress you can see</h3>
+          <p>A readiness score and growth chart show whether you are improving week by week.</p>
+        </div>
+        <div class="reveal">
+          <h3>One profile for everything</h3>
+          <p>Add your details and photo once. Your resume and job matches use them automatically.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ===== TRY IT: LIVE SKILL MATCHER ===== -->
+  <section class="try" id="try">
+    <div class="band">
+      <h2 class="reveal">Pick your skills. See where you fit.</h2>
+      <p class="reveal" style="color:#c4d8e8;margin-top:10px">Tap a few skills below. This is how matching works inside JobGenie.</p>
+
+      <div class="chips" id="demoChips"></div>
+      <div id="demoResults"></div>
+    </div>
+  </section>
+
+
+  <!-- ===== HOW IT WORKS ===== -->
+  <section class="band" id="steps">
+    <h2 class="reveal">Three steps to your first offer</h2>
+
+    <div class="steps">
+      <div class="reveal"><b>1</b><h3>Create your profile</h3><p>Sign up and add your education, skills and the role you want.</p></div>
+      <div class="reveal"><b>2</b><h3>Build and practice</h3><p>Make your resume, take skill tests and run mock interviews.</p></div>
+      <div class="reveal"><b>3</b><h3>Apply with confidence</h3><p>Find roles that match your skills and track your progress as you go.</p></div>
+    </div>
+  </section>
+
+
+  <!-- ===== FINAL CALL TO ACTION ===== -->
+  <section class="band" style="padding-top:0">
+    <div class="cta-band reveal">
+      <h2>Ready when you are</h2>
+      <p>Your first wish: a better career start.</p>
+      <a href="login.html?mode=signup" class="btn start">Create your free account</a>
+    </div>
+  </section>
+
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="foot">
+    <span>JobGenie, your career partner</span>
+    <span>© 2026 JobGenie</span>
+  </footer>
+
+
+  <script src="app.js"></script>
+  <script>
+
+    /* ---------- Navigation bar gets a shadow after you scroll ---------- */
+    addEventListener('scroll', () => $('.hnav').classList.toggle('stuck', scrollY > 10));
+
+
+    /* ---------- Skill matcher demo ---------- */
+    const demoSkills = ['HTML', 'CSS', 'JavaScript', 'React', 'Python', 'SQL', 'Java', 'Git'];
+    let picked = [];
+
+    // Build the skill buttons
+    $('#demoChips').innerHTML = demoSkills.map(s => `<button class="chip">${s}</button>`).join('');
+
+    // Turn a skill on or off
+    $('#demoChips').onclick = e => {
+      if (!e.target.matches('.chip')) return;
+      const s = e.target.textContent;
+      picked = picked.includes(s) ? picked.filter(x => x !== s) : [...picked, s];
+      e.target.classList.toggle('on');
+      drawDemo();
+    };
+
+    // Show the 3 best matching jobs
+    function drawDemo() {
+      const box = $('#demoResults');
+
+      if (!picked.length) {
+        box.innerHTML = '<p style="color:#c4d8e8">Pick a skill to see matching roles.</p>';
+        return;
+      }
+
+      const best = JOBS
+        .map(j => ({ j, n: j.skills.filter(s => picked.includes(s)).length }))
+        .filter(x => x.n > 0)
+        .sort((a, b) => b.n - a.n)
+        .slice(0, 3);
+
+      box.innerHTML = best.map(({ j, n }) => {
+        const pct = Math.round(n / j.skills.length * 100);
+        return `
+          <div class="demo-row">
+            <div><b>${j.title}</b><br><small>${j.company}</small></div>
+            <div><div class="meter"><i data-w="${pct}"></i></div><small>${pct}% match</small></div>
+          </div>`;
+      }).join('') || '<p style="color:#c4d8e8">No roles use those skills yet. Try another one.</p>';
+
+      grow(box);
+    }
+    drawDemo();
+
+  </script>
+</body>
+</html>

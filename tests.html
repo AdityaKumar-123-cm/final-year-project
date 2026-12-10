@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skill tests | JobGenie</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="tests">
+<main data-title="Skill tests" data-sub="Five quick questions per topic. See where you stand.">
+
+
+  <!-- ===== STEP 1: choose a topic ===== -->
+  <section class="card" id="setup" style="max-width:560px">
+    <label for="topic">Pick a topic</label>
+    <select id="topic"></select>
+    <button class="btn" id="start" style="margin-top:18px">Start test</button>
+
+    <h3 style="margin-top:26px;font-size:1.05rem">Your past tests</h3>
+    <div id="history"></div>
+  </section>
+
+
+  <!-- ===== STEP 2: answer questions ===== -->
+  <section class="card qbox" id="run" hidden style="max-width:720px">
+    <div class="meter"><i id="bar"></i></div>
+    <small id="count"></small>
+    <h2 id="q"></h2>
+    <div id="opts"></div>
+    <button class="btn" id="next" hidden style="margin-top:16px">Next question</button>
+  </section>
+
+
+  <!-- ===== STEP 3: result ===== -->
+  <section class="card" id="done" hidden style="max-width:720px">
+    <div class="score-wrap">
+      <div class="ring light" id="ring"><b id="pct">0%</b></div>
+      <div><h2 id="verdict"></h2><p class="mute" id="detail"></p></div>
+    </div>
+    <div id="review"></div>
+    <a class="btn" href="tests.html" style="margin-top:16px">Take another test</a>
+  </section>
+
+</main>
+
+
+<script src="app.js"></script>
+<script>
+
+  /* =========================================================
+     1. QUESTIONS
+     Each question: [question, [4 options], index of the right option]
+     Add more questions to any list and they appear automatically.
+     ========================================================= */
+
+  const BANK = {
+    'JavaScript': [
+      ['Which keyword declares a block-scoped variable that can be reassigned?', ['var', 'let', 'const', 'static'], 1],
+      ['What does typeof null return?', ['"null"', '"undefined"', '"object"', '"number"'], 2],
+      ['Which method adds an item to the end of an array?', ['push()', 'pop()', 'shift()', 'concat()'], 0],
+      ['What is the result of "5" + 3 ?', ['8', '"53"', 'NaN', 'An error'], 1],
+      ['What does === check?', ['Value only', 'Type only', 'Value and type', 'Neither'], 2]
+    ],
+    'Python': [
+      ['Which of these is immutable?', ['list', 'dict', 'tuple', 'set'], 2],
+      ['What does len([1, 2, [3, 4]]) return?', ['3', '4', '2', 'An error'], 0],
+      ['Which keyword defines a function?', ['func', 'def', 'function', 'define'], 1],
+      ['What does range(3) produce?', ['1, 2, 3', '0, 1, 2', '0, 1, 2, 3', 'Only 3'], 1],
+      ['Which block handles exceptions?', ['try / except', 'catch / throw', 'try / catch', 'handle / error'], 0]
+    ],
+    'SQL': [
+      ['Which clause filters rows before grouping?', ['HAVING', 'WHERE', 'GROUP BY', 'ORDER BY'], 1],
+      ['Which join returns only rows that match in both tables?', ['LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN', 'CROSS JOIN'], 2],
+      ['Which keyword removes duplicate rows from results?', ['UNIQUE ROWS', 'DISTINCT', 'SINGLE', 'DIFFERENT'], 1],
+      ['Which constraint identifies each row uniquely?', ['FOREIGN KEY', 'CHECK', 'PRIMARY KEY', 'DEFAULT'], 2],
+      ['Which function counts rows?', ['SUM()', 'COUNT()', 'TOTAL()', 'ROWS()'], 1]
+    ],
+    'Core CS': [
+      ['What is the time complexity of binary search?', ['O(n)', 'O(log n)', 'O(n log n)', 'O(1)'], 1],
+      ['Which data structure is first in, first out?', ['Stack', 'Queue', 'Tree', 'Graph'], 1],
+      ['Which is NOT a pillar of OOP?', ['Encapsulation', 'Polymorphism', 'Compilation', 'Inheritance'], 2],
+      ['Average time to look up a key in a hash table?', ['O(1)', 'O(n)', 'O(log n)', 'O(n²)'], 0],
+      ['Threads of one process share which of these?', ['Their stacks', 'Heap memory', 'CPU registers', 'Nothing'], 1]
+    ]
+  };
+
+
+  /* =========================================================
+     2. SETUP SCREEN
+     ========================================================= */
+
+  let qs = [], i = 0, right = 0, wrong = [], topic = '';
+
+  $('#topic').innerHTML = Object.keys(BANK).map(k => `<option>${k}</option>`).join('');
+
+  // Last 5 tests
+  const past = load('jg_tests', []).slice(-5).reverse();
+  $('#history').innerHTML = past.length
+    ? past.map(t => `<p class="row"><span>${esc(t.topic)}</span><b>${t.score}%</b></p>`).join('')
+    : '<p class="mute">No tests yet.</p>';
+
+  $('#start').onclick = () => {
+    topic = $('#topic').value;
+    qs = BANK[topic];
+    i = 0; right = 0; wrong = [];
+    $('#setup').hidden = true;
+    $('#run').hidden = false;
+    show();
+  };
+
+
+  /* =========================================================
+     3. QUESTIONS
+     ========================================================= */
+
+  function show() {
+    const [q, options] = qs[i];
+    $('#q').textContent = q;
+    $('#count').textContent = `Question ${i + 1} of ${qs.length}`;
+    $('#bar').style.width = (i / qs.length * 100) + '%';
+    $('#next').hidden = true;
+    $('#next').textContent = i === qs.length - 1 ? 'See result' : 'Next question';
+    $('#opts').innerHTML = options.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join('');
+  }
+
+  // Choosing an answer shows right / wrong straight away
+  $('#opts').onclick = e => {
+    const b = e.target.closest('.opt');
+    if (!b || b.disabled) return;
+
+    const answer = qs[i][2], chosen = +b.dataset.k;
+    $$('#opts .opt').forEach((o, k) => { o.disabled = true; if (k === answer) o.classList.add('right'); });
+
+    if (chosen === answer) right++;
+    else { b.classList.add('wrong'); wrong.push(qs[i]); }
+
+    $('#next').hidden = false;
+  };
+
+  $('#next').onclick = () => ++i < qs.length ? show() : finish();
+
+
+  /* =========================================================
+     4. RESULT
+     ========================================================= */
+
+  function finish() {
+    const score = Math.round(right / qs.length * 100);
+
+    // Save the result so the dashboard can use it
+    save('jg_tests', [...load('jg_tests', []), { topic, score, time: Date.now() }]);
+    log(`Took the ${topic} test: ${score}%`);
+
+    $('#run').hidden = true;
+    $('#done').hidden = false;
+    $('#verdict').textContent = score >= 80 ? 'Strong result' : score >= 60 ? 'Good start' : 'Keep practicing';
+    $('#detail').textContent = `${right} of ${qs.length} correct in ${topic}.`;
+
+    $('#review').innerHTML = wrong.length
+      ? '<h3 style="font-size:1.05rem">Review these</h3>' + wrong.map(([q, o, a]) => `<p class="row"><span>${esc(q)}</span><b>${esc(o[a])}</b></p>`).join('')
+      : '<p class="mute">You got every question right.</p>';
+
+    // Ring fills and the number counts up
+    setTimeout(() => $('#ring').style.setProperty('--p', score), 100);
+    let n = 0;
+    const t = setInterval(() => { $('#pct').textContent = Math.min(++n, score) + '%'; if (n >= score) clearInterval(t); }, 14);
+  }
+
+</script>
+</body>
+</html>

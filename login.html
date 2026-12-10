@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in | JobGenie</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth" data-page="login">
+
+
+  <!-- ===== LEFT SIDE: logo ===== -->
+  <section class="art">
+    <a href="index.html"><img src="LOGO1.png" alt="JobGenie, your career partner. Go to home page"></a>
+    <p>Build a resume, find roles and practice interviews, all in one place.</p>
+  </section>
+
+
+  <!-- ===== RIGHT SIDE: form ===== -->
+  <section class="panel">
+
+    <a href="index.html" class="back">← Back to home</a>
+
+    <div class="tabs">
+      <button class="on" data-mode="login">Log in</button>
+      <button data-mode="signup">Sign up</button>
+    </div>
+
+    <h1 id="title">Welcome back</h1>
+    <p class="mute" id="sub">Log in to pick up where you left off.</p>
+
+    <form id="form" novalidate>
+
+      <!-- name only shows on the Sign up tab -->
+      <div id="nameRow" hidden>
+        <label for="name">Full name</label>
+        <input id="name" autocomplete="name">
+      </div>
+
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email">
+
+      <label for="pass">Password</label>
+      <input id="pass" type="password" autocomplete="current-password">
+
+      <label class="check"><input type="checkbox" id="show"> Show password</label>
+
+      <p class="err" id="err" role="alert"></p>
+      <button class="btn" id="go">Log in</button>
+    </form>
+
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
