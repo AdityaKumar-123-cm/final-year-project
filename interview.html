@@ -7,37 +7,69 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="interview">
-<main data-title="Mock interview" data-sub="Five questions. Answer like it's the real thing and get a score.">
+<main data-title="Mock interview" data-sub="Practice general rounds or personalized questions from your resume and target job. Camera required.">
 
 
-  <!-- ===== STEP 1: choose a topic ===== -->
-  <section class="card" id="setup" style="max-width:560px">
-    <label for="role">Pick a topic</label>
+  <!-- ===== STEP 1: choose a topic (and job if personalized) ===== -->
+  <section class="card" id="setup" style="max-width:640px">
+    <label for="role">Pick a mode / topic</label>
     <select id="role"></select>
-    <button class="btn" id="start" style="margin-top:18px">Start interview</button>
+
+    <div id="jobPickWrap">
+      <label for="jobPick">Target job for practice</label>
+      <select id="jobPick"></select>
+      <div class="ctx-box" id="ctxInfo"></div>
+    </div>
+
+    <div class="cam-gate" id="camGate">
+      <b>Camera check (required)</b>
+      <p class="mute" id="camMsg" style="margin-top:4px">Checking for a camera on this device...</p>
+    </div>
+
+    <div class="acts" style="margin-top:16px">
+      <button class="btn" id="start" disabled>Checking camera...</button>
+      <button type="button" class="btn ghost" id="recheck">Re-check camera</button>
+    </div>
 
     <h3 style="margin-top:26px;font-size:1.05rem">Your past rounds</h3>
     <div id="history"></div>
   </section>
 
 
-  <!-- ===== STEP 2: answer questions ===== -->
-  <section class="card qbox" id="run" hidden style="max-width:720px">
-    <div class="meter"><i id="bar"></i></div>
-    <small id="count"></small>
-    <h2 id="q"></h2>
-    <textarea id="ans" rows="6" placeholder="Type your answer here" aria-label="Your answer"></textarea>
-    <button class="btn" id="next">Next question</button>
-  </section>
+  <!-- ===== STEP 2: answer questions with camera monitoring ===== -->
+  <div class="proctor-grid" id="run" hidden>
+    <section class="card qbox">
+      <div class="cam-warn" id="warnBanner" hidden></div>
+      <div class="meter"><i id="bar"></i></div>
+      <small id="count"></small>
+      <h2 id="q"></h2>
+      <textarea id="ans" rows="6" placeholder="Type your answer here" aria-label="Your answer"></textarea>
+      <button class="btn" id="next">Next question</button>
+    </section>
+
+    <aside class="card cam-card">
+      <div class="head">
+        <h3>Camera monitor</h3>
+        <span>Warnings: <b id="warnCount">0</b></span>
+      </div>
+      <div class="cam-box">
+        <video id="camVideo" autoplay muted playsinline></video>
+        <span class="cam-pill" id="camStatus">Starting camera...</span>
+      </div>
+      <p class="mute" style="font-size:.82rem">Stay centered and facing the screen. Moving away triggers a warning.</p>
+      <ul class="cam-log" id="warnLog"></ul>
+    </aside>
+  </div>
 
 
-  <!-- ===== STEP 3: score ===== -->
-  <section class="card" id="done" hidden style="max-width:720px">
+  <!-- ===== STEP 3: score + proctoring summary ===== -->
+  <section class="card" id="done" hidden style="max-width:740px">
     <div class="score-wrap">
       <div class="ring light" id="ring"><b id="pct">0</b></div>
       <div><h2 id="verdict"></h2><p class="mute" id="detail"></p></div>
     </div>
 
+    <div class="ctx-box" id="proctorSummary" style="margin-bottom:14px"></div>
     <div id="results"></div>
 
     <p class="mute" style="margin:14px 0;font-size:.85rem">
@@ -50,12 +82,11 @@
 
 
 <script src="app.js"></script>
+<script src="proctor.js"></script>
 <script>
 
   /* =========================================================
-     1. QUESTIONS
-     Each question: [question, [key terms a good answer mentions]]
-     Add more questions to any list and they appear automatically.
+     1. QUESTION BANKS (fixed topics + skill-specific questions)
      ========================================================= */
 
   const BANK = {
@@ -89,13 +120,120 @@
     ]
   };
 
+  const SKILL_BANK = {
+    'html':            ['How do semantic HTML tags improve accessibility and SEO?', ['header', 'main', 'screen reader', 'meaning', 'seo', 'nav']],
+    'css':             ['When would you choose CSS Flexbox vs CSS Grid?', ['one-dimensional', 'two-dimensional', 'row', 'column', 'layout', 'align']],
+    'javascript':      ['Explain closures or async/await in JavaScript with an example.', ['function', 'scope', 'promise', 'async', 'await', 'callback']],
+    'react':           ['How do React state and props differ, and when does a component re-render?', ['state', 'props', 'parent', 'immutable', 'render', 'hook']],
+    'node.js':         ['How does the Node.js event loop handle asynchronous I/O?', ['single', 'non-blocking', 'callback', 'event loop', 'queue', 'async']],
+    'python':          ['Compare Python lists, tuples, and dictionaries and when to use each.', ['mutable', 'immutable', 'key', 'value', 'order', 'lookup']],
+    'java':            ['Explain polymorphism and interfaces in Java with an example.', ['override', 'overload', 'interface', 'class', 'implement', 'object']],
+    'sql':             ['What is the difference between WHERE and HAVING, and how do indexes help?', ['filter', 'group', 'aggregate', 'index', 'query', 'faster']],
+    'data structures': ['How do you choose between a stack, queue, and hash map?', ['lifo', 'fifo', 'key', 'lookup', 'order', 'time']],
+    'algorithms':      ['Explain binary search or sorting complexity and an edge case you watch for.', ['sorted', 'mid', 'log n', 'edge', 'complexity', 'time']],
+    'rest apis':       ['How do you design clean REST endpoints, status codes, and error handling?', ['http', 'get', 'post', 'status', 'json', 'stateless']],
+    'docker':          ['What problem does Docker solve, and how does an image differ from a container?', ['environment', 'image', 'container', 'isolated', 'build', 'run']],
+    'mongodb':         ['When would you pick MongoDB over a relational SQL database?', ['document', 'schema', 'json', 'relation', 'join', 'scale']],
+    'spring boot':     ['How does dependency injection work in Spring Boot?', ['bean', 'ioc', 'autowired', 'service', 'test', 'coupling']],
+    'oop':             ['Explain encapsulation and inheritance with a real-world example.', ['class', 'private', 'method', 'extend', 'reuse', 'data']],
+    'django':          ['Explain Django\'s MTV architecture and how migrations work.', ['model', 'view', 'template', 'orm', 'database', 'migrate']],
+    'aws':             ['How would you host a full-stack web app on AWS securely?', ['ec2', 's3', 'rds', 'iam', 'security', 'scale']],
+    'linux':           ['Which Linux commands do you use to inspect running processes, logs, and permissions?', ['ps', 'grep', 'chmod', 'tail', 'top', 'process']],
+    'networking':      ['Explain the difference between TCP and UDP, and what HTTPS adds.', ['handshake', 'reliable', 'packet', 'tls', 'encrypt', 'port']],
+    'git':             ['How do you resolve a Git merge conflict cleanly without losing work?', ['branch', 'diff', 'merge', 'commit', 'stage', 'test']],
+    'android':         ['Explain the Android Activity lifecycle and how you preserve state.', ['oncreate', 'onpause', 'onresume', 'state', 'viewmodel', 'rotate']],
+    'kotlin':          ['How does Kotlin prevent NullPointerExceptions compared to Java?', ['nullable', 'safe call', 'elvis', 'type', 'null', 'compiler']],
+    'selenium':        ['How do you avoid flaky UI tests in Selenium?', ['wait', 'explicit', 'locator', 'selector', 'timeout', 'stable']],
+    'excel':           ['How would you clean messy data and summarize trends in Excel?', ['pivot', 'lookup', 'filter', 'clean', 'formula', 'chart']],
+    'statistics':      ['Explain mean vs median and when p-value or correlation can mislead.', ['outlier', 'distribution', 'skew', 'correlation', 'causation', 'sample']]
+  };
+
 
   /* =========================================================
-     2. SCORING
-     Each answer is marked out of 10:
-       5 points  relevance  (does it mention the key terms?)
-       3 points  depth      (is it long enough, not too long?)
-       2 points  clarity    (1 for an example, 1 for a reason)
+     2. RESUME + JOB QUESTION GENERATOR
+     ========================================================= */
+
+  const allJobs = [...JOBS, ...[...LIVE_JOBS.values()]];
+  const getResume = () => load('jg_resume', {});
+  const getProfile = () => load('jg_profile', {});
+
+  function resumeSkillsList() {
+    const r = getResume(), p = getProfile();
+    const fromResume = typeof r.skills === 'string' ? r.skills.split(',').map(s => s.trim()).filter(Boolean) : [];
+    const fromProfile = Array.isArray(p.skills) ? p.skills : [];
+    return [...new Set([...fromResume, ...fromProfile])];
+  }
+
+  function buildPersonalizedQuestions(job) {
+    const r = getResume(), p = getProfile();
+    const mySkillsList = resumeSkillsList();
+    const myLower = mySkillsList.map(s => s.toLowerCase());
+    const jobSkills = (job.skills && job.skills.length) ? job.skills : ['JavaScript', 'SQL', 'Git'];
+    const matched = jobSkills.filter(s => myLower.includes(s.toLowerCase()));
+    const missing = jobSkills.filter(s => !myLower.includes(s.toLowerCase()));
+
+    const hasVal = obj => obj && Object.values(obj).some(v => String(v || '').trim());
+    const projects = Array.isArray(r.projects) ? r.projects.filter(hasVal) : [];
+    const exps = Array.isArray(r.experience) ? r.experience.filter(hasVal) : [];
+
+    const qsOut = [];
+
+    // Q1: Resume project deep dive
+    if (projects.length) {
+      const pr = projects[0];
+      const techTerms = (pr.tech || '').toLowerCase().split(/[,\s/]+/).filter(w => w.length > 2);
+      qsOut.push([
+        `On your resume you listed "${pr.title || 'your project'}"${pr.tech ? ` using ${pr.tech}` : ''}. Walk me through the architecture, the toughest bug you solved, and its outcome.`,
+        [...new Set([...techTerms, 'architecture', 'bug', 'built', 'result', 'learned'])]
+      ]);
+    } else {
+      qsOut.push([
+        `Tell me about a software project you built that best prepares you for ${job.title} at ${job.company}. What did you build and how did you test it?`,
+        [...jobSkills.map(s => s.toLowerCase()), 'project', 'built', 'tested', 'bug', 'result']
+      ]);
+    }
+
+    // Q2: Matched skill question (or first job skill)
+    const s1 = (matched[0] || jobSkills[0] || 'javascript').toLowerCase();
+    qsOut.push(SKILL_BANK[s1] || [
+      `How have you applied ${matched[0] || jobSkills[0]} in practice, and what best practices do you follow?`,
+      [s1, 'example', 'project', 'performance', 'clean', 'test']
+    ]);
+
+    // Q3: Missing / gap skill or second job skill
+    const s2 = (missing[0] || jobSkills[1] || jobSkills[0] || 'sql').toLowerCase();
+    const q3 = (s2 !== s1 && SKILL_BANK[s2]) ? SKILL_BANK[s2] : [
+      `This ${job.title} role lists ${missing[0] || jobSkills[1] || jobSkills[0]}. How would you ramp up or apply it on the job?`,
+      [s2, 'learn', 'project', 'practice', 'documentation', 'build']
+    ];
+    qsOut.push(q3);
+
+    // Q4: Experience or debugging/teamwork scenario
+    if (exps.length) {
+      const ex = exps[0];
+      qsOut.push([
+        `During your time as ${ex.role || 'a team member'} at ${ex.company || 'your organization'}, describe a challenging task you owned and how you delivered it.`,
+        ['team', 'problem', 'solution', 'deadline', 'tested', 'result']
+      ]);
+    } else {
+      qsOut.push([
+        `Imagine a production issue happens right after your ${job.title} release at ${job.company}. How do you debug, communicate, and prevent it from recurring?`,
+        ['logs', 'reproduce', 'root cause', 'fix', 'test', 'monitor']
+      ]);
+    }
+
+    // Q5: Resume + Job fit pitch
+    qsOut.push([
+      `Why are you a strong fit for ${job.title} at ${job.company}, given your background${r.title || p.role ? ` as a ${r.title || p.role}` : ''}?`,
+      [...matched.map(s => s.toLowerCase()), 'skills', 'project', 'learn', 'impact', 'role']
+    ]);
+
+    return qsOut;
+  }
+
+
+  /* =========================================================
+     3. SCORING (same 0–10 rubric per question)
      ========================================================= */
 
   function scoreAnswer(answer, terms) {
@@ -104,56 +242,143 @@
 
     if (!words) return { total: 0, tips: ['Skipped. Even a short answer scores better than none.'] };
 
-    // Relevance: mentioning about 60% of the key terms gives full marks
     const hits   = terms.filter(t => text.includes(t));
-    const needed = Math.ceil(terms.length * 0.6);
+    const needed = Math.max(1, Math.ceil(terms.length * 0.5));
     const relevance = Math.min(1, hits.length / needed) * 5;
+    const depth     = (words < 10 ? 0 : words < 30 ? 0.5 : words <= 160 ? 1 : 0.7) * 3;
+    const example   = /(for example|for instance|e\.g|such as|in my project)/.test(text);
+    const reason    = /(because|so that|therefore|as a result|which means)/.test(text);
+    const clarity   = (example ? 1 : 0) + (reason ? 1 : 0);
 
-    // Depth
-    const depth = (words < 10 ? 0 : words < 30 ? 0.5 : words <= 160 ? 1 : 0.7) * 3;
-
-    // Clarity
-    const example = /(for example|for instance|e\.g|such as)/.test(text);
-    const reason  = /(because|so that|therefore|as a result|which means)/.test(text);
-    const clarity = (example ? 1 : 0) + (reason ? 1 : 0);
-
-    // Tips: what to improve
     const tips = [];
     if (hits.length < needed) tips.push('Try mentioning: ' + terms.filter(t => !hits.includes(t)).slice(0, 3).join(', ') + '.');
     if (words < 30)           tips.push('Add more detail (aim for 40 to 120 words).');
     if (words > 160)          tips.push('Shorten it to the main points.');
-    if (!example)             tips.push('Add a real example.');
+    if (!example)             tips.push('Add a concrete example from your project.');
 
     return { total: Math.round((relevance + depth + clarity) * 10) / 10, tips };
   }
 
 
   /* =========================================================
-     3. SETUP SCREEN
+     4. SETUP + CAMERA GATE
      ========================================================= */
 
-  let qs = [], i = 0, answers = [], topic = '';
+  let qs = [], i = 0, answers = [], topic = '', selectedJob = allJobs[0];
+  let cameraReady = false;
 
-  $('#role').innerHTML = Object.keys(BANK).map(k => `<option>${k}</option>`).join('');
+  const proctor = new CameraProctor({
+    videoEl: $('#camVideo'),
+    statusEl: $('#camStatus'),
+    warnCountEl: $('#warnCount'),
+    warnLogEl: $('#warnLog'),
+    bannerEl: $('#warnBanner'),
+    onBlocked: msg => {
+      $('#next').disabled = true;
+      toast(msg);
+    }
+  });
 
-  // Last 5 rounds
+  $('#role').innerHTML = [
+    '<option value="PERSONALIZED">Personalized: Based on my Resume &amp; Target Job</option>',
+    ...Object.keys(BANK).map(k => `<option value="${esc(k)}">${esc(k)}</option>`)
+  ].join('');
+
+  $('#jobPick').innerHTML = allJobs.map(j =>
+    `<option value="${esc(j.id)}">${esc(j.title)} — ${esc(j.company)}</option>`
+  ).join('');
+
+  function refreshContextBox() {
+    const isPersonal = $('#role').value === 'PERSONALIZED';
+    $('#jobPickWrap').hidden = !isPersonal;
+    if (!isPersonal) return;
+
+    const id = /^\d+$/.test($('#jobPick').value) ? +$('#jobPick').value : $('#jobPick').value;
+    selectedJob = allJobs.find(j => j.id === id) || allJobs[0];
+
+    const r = getResume(), mySkillsList = resumeSkillsList();
+    const projects = Array.isArray(r.projects) ? r.projects.filter(p => Object.values(p || {}).some(v => String(v).trim())) : [];
+    const jobSkills = selectedJob.skills || [];
+    const matched = jobSkills.filter(s => mySkillsList.some(m => m.toLowerCase() === s.toLowerCase()));
+
+    $('#ctxInfo').innerHTML = `
+      <p><b>Resume snapshot:</b> ${esc(r.name || getProfile().name || 'Not set')} · ${projects.length} project(s) · ${mySkillsList.length} skill(s)</p>
+      <p style="margin-top:4px"><b>Target job skills:</b> ${jobSkills.length ? esc(jobSkills.join(', ')) : 'General software'} (${matched.length} matched)</p>
+      ${!mySkillsList.length && !projects.length ? '<p class="mute" style="margin-top:6px">Tip: Fill in your <a href="resume.html" style="text-decoration:underline">Resume builder</a> first for project-specific questions.</p>' : ''}
+    `;
+  }
+
+  $('#role').onchange = refreshContextBox;
+  $('#jobPick').onchange = refreshContextBox;
+  refreshContextBox();
+
   const past = load('jg_interviews', []).slice(-5).reverse();
   $('#history').innerHTML = past.length
-    ? past.map(t => `<p class="row"><span>${esc(t.topic)}</span><b>${t.score}/100</b></p>`).join('')
+    ? past.map(t => `<p class="row"><span>${esc(t.topic)}${t.warnings ? ` <small>(${t.warnings} cam warnings)</small>` : ''}</span><b>${t.score}/100</b></p>`).join('')
     : '<p class="mute">No rounds yet.</p>';
 
-  $('#start').onclick = () => {
-    topic = $('#role').value;
-    qs = BANK[topic];
+  async function verifyCameraGate() {
+    const gate = $('#camGate'), msg = $('#camMsg'), btn = $('#start');
+    btn.disabled = true;
+    btn.textContent = 'Checking camera...';
+    const check = await CameraProctor.hasCameraDevice();
+    if (!check.ok) {
+      cameraReady = false;
+      gate.className = 'cam-gate fail';
+      msg.textContent = check.reason;
+      btn.textContent = 'Camera required to start';
+      btn.disabled = true;
+      return;
+    }
+    cameraReady = true;
+    gate.className = 'cam-gate pass';
+    msg.textContent = `Camera detected (${check.count} device${check.count > 1 ? 's' : ''}). Face and movement monitoring will turn on when you start.`;
+    btn.textContent = 'Enable camera & start interview';
+    btn.disabled = false;
+  }
+
+  $('#recheck').onclick = verifyCameraGate;
+  verifyCameraGate();
+
+  $('#start').onclick = async () => {
+    if (!cameraReady) {
+      await verifyCameraGate();
+      if (!cameraReady) return toast('A working camera is required to take this interview.');
+    }
+
+    const btn = $('#start');
+    btn.disabled = true;
+    btn.textContent = 'Starting camera...';
+
+    const cam = await proctor.startCamera();
+    if (!cam.ok) {
+      $('#camGate').className = 'cam-gate fail';
+      $('#camMsg').textContent = cam.reason;
+      btn.disabled = false;
+      btn.textContent = 'Retry camera & start';
+      return toast(cam.reason);
+    }
+
+    const mode = $('#role').value;
+    if (mode === 'PERSONALIZED') {
+      qs = buildPersonalizedQuestions(selectedJob);
+      topic = `Resume + ${selectedJob.title}`;
+    } else {
+      topic = mode;
+      qs = BANK[topic];
+    }
+
     i = 0; answers = [];
     $('#setup').hidden = true;
     $('#run').hidden = false;
+    $('#next').disabled = false;
+    proctor.startMonitoring();
     show();
   };
 
 
   /* =========================================================
-     4. QUESTIONS
+     5. QUESTIONS & RESULT
      ========================================================= */
 
   function show() {
@@ -170,36 +395,37 @@
     ++i < qs.length ? show() : finish();
   };
 
-
-  /* =========================================================
-     5. RESULT
-     ========================================================= */
-
   function finish() {
+    const warnings = proctor.warnings.slice();
+    proctor.stop();
+
     const marked = qs.map((q, k) => scoreAnswer(answers[k], q[1]));
     const score  = Math.round(marked.reduce((s, m) => s + m.total, 0) / (qs.length * 10) * 100);
 
-    // Save the round so the dashboard can use it
-    save('jg_interviews', [...load('jg_interviews', []), { topic, score, time: Date.now() }]);
-    log(`Mock interview (${topic}): ${score}/100`);
+    save('jg_interviews', [...load('jg_interviews', []), { topic, score, warnings: warnings.length, time: Date.now() }]);
+    log(`Mock interview (${topic}): ${score}/100 (${warnings.length} warnings)`);
 
     $('#run').hidden = true;
     $('#done').hidden = false;
     $('#verdict').textContent = score >= 80 ? 'Strong round' : score >= 60 ? 'Good round' : score >= 40 ? 'Getting there' : 'Needs practice';
     $('#detail').textContent = `${topic}. Your score out of 100.`;
 
-    // One row per question: question, score, tips
+    $('#proctorSummary').innerHTML = warnings.length
+      ? `<b>Camera proctoring:</b> ${warnings.length} warning(s) recorded (${esc(warnings.slice(0, 3).map(w => w.msg).join(' · '))}).`
+      : '<b>Camera proctoring:</b> 0 warnings. You stayed centered throughout the interview.';
+
     $('#results').innerHTML = qs.map((q, k) => `
       <div class="row">
         <span>${esc(q[0])}${marked[k].tips.map(t => `<small class="tip">${esc(t)}</small>`).join('')}</span>
         <b>${marked[k].total}/10</b>
       </div>`).join('');
 
-    // Ring fills and the number counts up
     setTimeout(() => $('#ring').style.setProperty('--p', score), 100);
     let n = 0;
     const t = setInterval(() => { $('#pct').textContent = Math.min(++n, score); if (n >= score) clearInterval(t); }, 14);
   }
+
+  window.addEventListener('beforeunload', () => proctor.stop());
 
 </script>
 </body>

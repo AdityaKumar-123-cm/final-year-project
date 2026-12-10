@@ -103,12 +103,23 @@ const ALL_SKILLS = [...new Set(JOBS.flatMap(j => j.skills))].sort();
 // The user's profile skills in lower case
 const mySkills = () => (load('jg_profile', {}).skills || []).map(s => s.toLowerCase());
 
+// Registry of live-fetched jobs so Save / Apply works for external roles too
+const LIVE_JOBS = new Map(load('jg_live_cache', []).map(j => [j.id, j]));
+const findJob = id => JOBS.find(x => x.id === id) || LIVE_JOBS.get(id);
+
+function cacheLiveJobs(list) {
+  list.forEach(j => LIVE_JOBS.set(j.id, j));
+  save('jg_live_cache', [...LIVE_JOBS.values()].slice(-60));
+}
+
 // Which job skills the user has, which are missing, and the match %
 function matchInfo(job) {
   const mine = mySkills();
-  const have = job.skills.filter(s => mine.includes(s.toLowerCase()));
-  const miss = job.skills.filter(s => !have.includes(s));
-  return { have, miss, pct: Math.round(have.length / job.skills.length * 100) };
+  const skills = job.skills || [];
+  if (!skills.length) return { have: [], miss: [], pct: 0 };
+  const have = skills.filter(s => mine.includes(s.toLowerCase()));
+  const miss = skills.filter(s => !have.includes(s));
+  return { have, miss, pct: Math.round(have.length / skills.length * 100) };
 }
 
 // HTML for one job. "picked" = skills chosen in the skill finder
@@ -117,49 +128,59 @@ function jobCard(j, picked = []) {
   const saved   = load('jg_saved', []).includes(j.id);
   const applied = load('jg_applied', []).includes(j.id);
   const m = matchInfo(j);
+  const skills = j.skills || [];
 
-  const skillTags = j.skills.map(s => {
-    const cls = picked.includes(s) ? 'pick' : mine.includes(s.toLowerCase()) ? 'have' : '';
-    return `<span class="tag ${cls}">${s}</span>`;
+  const skillTags = skills.slice(0, 6).map(s => {
+    const cls = picked.some(p => p.toLowerCase() === s.toLowerCase()) ? 'pick' : mine.includes(s.toLowerCase()) ? 'have' : '';
+    return `<span class="tag ${cls}">${esc(s)}</span>`;
   }).join('');
 
-  const fit = mine.length
-    ? `<p class="fit">You match ${m.have.length} of ${j.skills.length} skills. ${m.miss.length ? 'Learn: ' + m.miss.join(', ') + '.' : 'Full match.'}</p>`
+  const fit = mine.length && skills.length
+    ? `<p class="fit">You match ${m.have.length} of ${skills.length} skills. ${m.miss.length ? 'Learn: ' + esc(m.miss.slice(0, 4).join(', ')) + '.' : 'Full match.'}</p>`
     : '';
+
+  const sourceBadge = j.url ? `<span class="tag live">Live · Remotive</span>` : '';
+  const payTag = j.pay ? `<span class="tag">${esc(j.pay)}</span>` : '';
+  const applyBtn = j.url
+    ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" data-ext-apply="${esc(j.id)}">View & apply ↗</a>`
+    : `<button class="btn" data-apply="${j.id}" ${applied ? 'disabled' : ''}>${applied ? 'Applied' : 'Apply'}</button>`;
 
   return `
     <article class="card">
-      <h3>${j.title}</h3>
-      <p><b>${j.company}</b></p>
+      <h3>${esc(j.title)}</h3>
+      <p><b>${esc(j.company)}</b></p>
       <div class="tags">
-        <span class="tag">${j.type}</span><span class="tag">${j.loc}</span><span class="tag">${j.pay}</span>
+        ${sourceBadge}<span class="tag">${esc(j.type)}</span><span class="tag">${esc(j.loc)}</span>${payTag}
       </div>
-      <p class="label">Skills required</p>
-      <div class="tags">${skillTags}</div>
+      ${skills.length ? `<p class="label">Skills required</p><div class="tags">${skillTags}</div>` : ''}
       ${fit}
       <div class="acts">
-        <button class="btn" data-apply="${j.id}" ${applied ? 'disabled' : ''}>${applied ? 'Applied' : 'Apply'}</button>
-        <button class="btn ghost" data-save="${j.id}" aria-pressed="${saved}">${saved ? 'Saved' : 'Save'}</button>
+        ${applyBtn}
+        <button class="btn ghost" data-save="${esc(j.id)}" aria-pressed="${saved}">${saved ? 'Saved' : 'Save'}</button>
       </div>
     </article>`;
 }
 
 // One click handler for every Save / Apply button on any page
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-save],[data-apply]');
+  const b = e.target.closest('[data-save],[data-apply],[data-ext-apply]');
   if (!b) return;
 
-  const apply = 'apply' in b.dataset;
-  const id    = +(b.dataset.save || b.dataset.apply);
+  const isExt = 'extApply' in b.dataset;
+  const apply = 'apply' in b.dataset || isExt;
+  const rawId = b.dataset.save || b.dataset.apply || b.dataset.extApply;
+  const id    = /^\d+$/.test(rawId) ? +rawId : rawId;
   const key   = apply ? 'jg_applied' : 'jg_saved';
   const list  = load(key, []);
-  const job   = JOBS.find(x => x.id === id);
+  const job   = findJob(id) || { title: 'Role', company: 'company' };
 
   if (apply) {
-    list.push(id);
-    b.textContent = 'Applied';
-    b.disabled = true;
-    toast('Applied to ' + job.company);
+    if (!list.includes(id)) list.push(id);
+    if (!isExt) {
+      b.textContent = 'Applied';
+      b.disabled = true;
+      toast('Applied to ' + job.company);
+    }
     log(`Applied to ${job.title} at ${job.company}`);
   } else if (list.includes(id)) {
     list.splice(list.indexOf(id), 1);

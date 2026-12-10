@@ -306,6 +306,18 @@ main { margin-left: 230px; padding: 28px 32px 60px; max-width: 1180px; }
 .finder h3 { margin-bottom: 4px; }
 .finder .acts { margin-top: 14px; }
 
+.tag.live { background: rgba(245,184,46,.22); color: #8a5b00; font-weight: 700; }
+[data-theme="dark"] .tag.live { color: #ffd46b; }
+
+.ai-box { margin-bottom: 16px; border-top: 4px solid var(--sky); }
+.ai-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.ai-row { display: flex; gap: 10px; margin: 12px 0; }
+.ai-row input { flex: 1; }
+.ai-reply { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.ai-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ai-links a { font-size: .85rem; padding: 6px 12px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--card); font-weight: 500; }
+.ai-links a:hover { border-color: var(--sky); }
+
 
 /* =========================================================
    7. RESUME BUILDER
@@ -381,6 +393,23 @@ main { margin-left: 230px; padding: 28px 32px 60px; max-width: 1180px; }
 .score-wrap { display: flex; align-items: center; gap: 24px; margin: 6px 0 18px; }
 .score-wrap h2 { font-size: 1.6rem; }
 .tip { display: block; margin-top: 2px; }
+
+/* Camera proctoring layout for tests & mock interviews */
+.proctor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
+.cam-card { position: sticky; top: 18px; }
+.cam-box { position: relative; border-radius: 12px; overflow: hidden; background: #09131d; aspect-ratio: 4 / 3; margin: 10px 0; border: 1.5px solid var(--line); }
+.cam-box video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+.cam-pill { position: absolute; left: 8px; bottom: 8px; right: 8px; padding: 5px 10px; border-radius: 8px; font-size: .78rem; font-weight: 700; background: rgba(11,42,66,.86); color: #fff; text-align: center; }
+.cam-pill[data-state="ok"] { background: rgba(22,163,127,.9); }
+.cam-pill[data-state="warn"] { background: rgba(214,69,80,.92); }
+.cam-warn { padding: 10px 12px; border-radius: 10px; background: rgba(214,69,80,.14); border: 1.5px solid var(--red); color: var(--red); font-weight: 700; margin-bottom: 12px; font-size: .92rem; }
+.cam-log { list-style: none; display: grid; gap: 6px; margin-top: 8px; font-size: .82rem; }
+.cam-log li { padding-top: 6px; border-top: 1px solid var(--line); }
+.cam-gate { margin-top: 16px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); }
+.cam-gate.fail { border-color: var(--red); background: rgba(214,69,80,.1); }
+.cam-gate.pass { border-color: var(--mint); background: rgba(22,163,127,.1); }
+.ctx-box { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); font-size: .9rem; }
+@media (max-width: 860px) { .proctor-grid { grid-template-columns: 1fr; } .cam-card { position: static; } }
 
 
 /* =========================================================

@@ -7,36 +7,62 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="tests">
-<main data-title="Skill tests" data-sub="Five quick questions per topic. See where you stand.">
+<main data-title="Skill tests" data-sub="Five quick questions per topic. Camera monitoring is required during the test.">
 
 
-  <!-- ===== STEP 1: choose a topic ===== -->
-  <section class="card" id="setup" style="max-width:560px">
+  <!-- ===== STEP 1: choose a topic + camera gate ===== -->
+  <section class="card" id="setup" style="max-width:600px">
     <label for="topic">Pick a topic</label>
     <select id="topic"></select>
-    <button class="btn" id="start" style="margin-top:18px">Start test</button>
+
+    <div class="cam-gate" id="camGate">
+      <b>Camera check (required)</b>
+      <p class="mute" id="camMsg" style="margin-top:4px">Checking for a camera on this device...</p>
+    </div>
+
+    <div class="acts" style="margin-top:16px">
+      <button class="btn" id="start" disabled>Checking camera...</button>
+      <button type="button" class="btn ghost" id="recheck">Re-check camera</button>
+    </div>
 
     <h3 style="margin-top:26px;font-size:1.05rem">Your past tests</h3>
     <div id="history"></div>
   </section>
 
 
-  <!-- ===== STEP 2: answer questions ===== -->
-  <section class="card qbox" id="run" hidden style="max-width:720px">
-    <div class="meter"><i id="bar"></i></div>
-    <small id="count"></small>
-    <h2 id="q"></h2>
-    <div id="opts"></div>
-    <button class="btn" id="next" hidden style="margin-top:16px">Next question</button>
-  </section>
+  <!-- ===== STEP 2: answer questions with camera monitoring ===== -->
+  <div class="proctor-grid" id="run" hidden>
+    <section class="card qbox">
+      <div class="cam-warn" id="warnBanner" hidden></div>
+      <div class="meter"><i id="bar"></i></div>
+      <small id="count"></small>
+      <h2 id="q"></h2>
+      <div id="opts"></div>
+      <button class="btn" id="next" hidden style="margin-top:16px">Next question</button>
+    </section>
+
+    <aside class="card cam-card">
+      <div class="head">
+        <h3>Camera monitor</h3>
+        <span>Warnings: <b id="warnCount">0</b></span>
+      </div>
+      <div class="cam-box">
+        <video id="camVideo" autoplay muted playsinline></video>
+        <span class="cam-pill" id="camStatus">Starting camera...</span>
+      </div>
+      <p class="mute" style="font-size:.82rem">Stay centered and facing the screen. Moving away triggers a warning.</p>
+      <ul class="cam-log" id="warnLog"></ul>
+    </aside>
+  </div>
 
 
-  <!-- ===== STEP 3: result ===== -->
+  <!-- ===== STEP 3: result + proctoring summary ===== -->
   <section class="card" id="done" hidden style="max-width:720px">
     <div class="score-wrap">
       <div class="ring light" id="ring"><b id="pct">0%</b></div>
       <div><h2 id="verdict"></h2><p class="mute" id="detail"></p></div>
     </div>
+    <div class="ctx-box" id="proctorSummary" style="margin-bottom:14px"></div>
     <div id="review"></div>
     <a class="btn" href="tests.html" style="margin-top:16px">Take another test</a>
   </section>
@@ -45,12 +71,11 @@
 
 
 <script src="app.js"></script>
+<script src="proctor.js"></script>
 <script>
 
   /* =========================================================
      1. QUESTIONS
-     Each question: [question, [4 options], index of the right option]
-     Add more questions to any list and they appear automatically.
      ========================================================= */
 
   const BANK = {
@@ -86,31 +111,87 @@
 
 
   /* =========================================================
-     2. SETUP SCREEN
+     2. SETUP + CAMERA GATE
      ========================================================= */
 
   let qs = [], i = 0, right = 0, wrong = [], topic = '';
+  let cameraReady = false;
+
+  const proctor = new CameraProctor({
+    videoEl: $('#camVideo'),
+    statusEl: $('#camStatus'),
+    warnCountEl: $('#warnCount'),
+    warnLogEl: $('#warnLog'),
+    bannerEl: $('#warnBanner'),
+    onBlocked: msg => {
+      $$('#opts .opt').forEach(o => o.disabled = true);
+      $('#next').disabled = true;
+      toast(msg);
+    }
+  });
 
   $('#topic').innerHTML = Object.keys(BANK).map(k => `<option>${k}</option>`).join('');
 
-  // Last 5 tests
   const past = load('jg_tests', []).slice(-5).reverse();
   $('#history').innerHTML = past.length
-    ? past.map(t => `<p class="row"><span>${esc(t.topic)}</span><b>${t.score}%</b></p>`).join('')
+    ? past.map(t => `<p class="row"><span>${esc(t.topic)}${t.warnings ? ` <small>(${t.warnings} cam warnings)</small>` : ''}</span><b>${t.score}%</b></p>`).join('')
     : '<p class="mute">No tests yet.</p>';
 
-  $('#start').onclick = () => {
+  async function verifyCameraGate() {
+    const gate = $('#camGate'), msg = $('#camMsg'), btn = $('#start');
+    btn.disabled = true;
+    btn.textContent = 'Checking camera...';
+    const check = await CameraProctor.hasCameraDevice();
+    if (!check.ok) {
+      cameraReady = false;
+      gate.className = 'cam-gate fail';
+      msg.textContent = check.reason;
+      btn.textContent = 'Camera required to start';
+      btn.disabled = true;
+      return;
+    }
+    cameraReady = true;
+    gate.className = 'cam-gate pass';
+    msg.textContent = `Camera detected (${check.count} device${check.count > 1 ? 's' : ''}). Face and movement monitoring will turn on when you start.`;
+    btn.textContent = 'Enable camera & start test';
+    btn.disabled = false;
+  }
+
+  $('#recheck').onclick = verifyCameraGate;
+  verifyCameraGate();
+
+  $('#start').onclick = async () => {
+    if (!cameraReady) {
+      await verifyCameraGate();
+      if (!cameraReady) return toast('A working camera is required to take this test.');
+    }
+
+    const btn = $('#start');
+    btn.disabled = true;
+    btn.textContent = 'Starting camera...';
+
+    const cam = await proctor.startCamera();
+    if (!cam.ok) {
+      $('#camGate').className = 'cam-gate fail';
+      $('#camMsg').textContent = cam.reason;
+      btn.disabled = false;
+      btn.textContent = 'Retry camera & start';
+      return toast(cam.reason);
+    }
+
     topic = $('#topic').value;
     qs = BANK[topic];
     i = 0; right = 0; wrong = [];
     $('#setup').hidden = true;
     $('#run').hidden = false;
+    $('#next').disabled = false;
+    proctor.startMonitoring();
     show();
   };
 
 
   /* =========================================================
-     3. QUESTIONS
+     3. QUESTIONS & RESULT
      ========================================================= */
 
   function show() {
@@ -123,7 +204,6 @@
     $('#opts').innerHTML = options.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join('');
   }
 
-  // Choosing an answer shows right / wrong straight away
   $('#opts').onclick = e => {
     const b = e.target.closest('.opt');
     if (!b || b.disabled) return;
@@ -139,32 +219,34 @@
 
   $('#next').onclick = () => ++i < qs.length ? show() : finish();
 
-
-  /* =========================================================
-     4. RESULT
-     ========================================================= */
-
   function finish() {
+    const warnings = proctor.warnings.slice();
+    proctor.stop();
+
     const score = Math.round(right / qs.length * 100);
 
-    // Save the result so the dashboard can use it
-    save('jg_tests', [...load('jg_tests', []), { topic, score, time: Date.now() }]);
-    log(`Took the ${topic} test: ${score}%`);
+    save('jg_tests', [...load('jg_tests', []), { topic, score, warnings: warnings.length, time: Date.now() }]);
+    log(`Took the ${topic} test: ${score}% (${warnings.length} warnings)`);
 
     $('#run').hidden = true;
     $('#done').hidden = false;
     $('#verdict').textContent = score >= 80 ? 'Strong result' : score >= 60 ? 'Good start' : 'Keep practicing';
     $('#detail').textContent = `${right} of ${qs.length} correct in ${topic}.`;
 
+    $('#proctorSummary').innerHTML = warnings.length
+      ? `<b>Camera proctoring:</b> ${warnings.length} warning(s) recorded (${esc(warnings.slice(0, 3).map(w => w.msg).join(' · '))}).`
+      : '<b>Camera proctoring:</b> 0 warnings. You stayed centered throughout the test.';
+
     $('#review').innerHTML = wrong.length
       ? '<h3 style="font-size:1.05rem">Review these</h3>' + wrong.map(([q, o, a]) => `<p class="row"><span>${esc(q)}</span><b>${esc(o[a])}</b></p>`).join('')
       : '<p class="mute">You got every question right.</p>';
 
-    // Ring fills and the number counts up
     setTimeout(() => $('#ring').style.setProperty('--p', score), 100);
     let n = 0;
     const t = setInterval(() => { $('#pct').textContent = Math.min(++n, score) + '%'; if (n >= score) clearInterval(t); }, 14);
   }
+
+  window.addEventListener('beforeunload', () => proctor.stop());
 
 </script>
 </body>
